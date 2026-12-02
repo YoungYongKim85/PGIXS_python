@@ -350,6 +350,15 @@ def _wrap_long_tokens(text: str) -> str:
     return text.replace("\\", "\\" + zero_width_space)
 
 
+def _gap_fill_note(result: dict) -> str:
+    """Status-line suffix saying how much of the curve gap filling reconstructed."""
+
+    if not result.get("fill_gaps"):
+        return ""
+    peak = result.get("fill_fraction_max")
+    return " Gap fill on" + (f" (up to {100.0 * peak:.0f}% of a bin reconstructed)." if peak is not None else ".")
+
+
 class ConsoleWidget(QWidget):
     busy_changed = Signal(bool)
 
@@ -568,6 +577,10 @@ class ConsoleWidget(QWidget):
             self.circ_min_coverage_spin = _double_spin(0.0, 1.0, 2, 0.80, 0.05)
             self.circ_median_check = QCheckBox("Median")
             self.circ_std_check = QCheckBox("Std")
+            self.circ_gap_fill_check = QCheckBox("Gap fill")
+            self.circ_gap_fill_check.setToolTip(
+                "Compensate detector gaps: each ring is split into azimuth bins and the bins\nlost in a gap are interpolated from their neighbours on the same ring.\nRemoves the steps a gap leaves on textured patterns. Mean only; missing\nruns wider than 60 deg (beam stop arm, horizon) are not filled."
+            )
             ang_avg_field = _field("Ang. Avg (min/max)", self.circ_angle_min_spin, self.circ_angle_max_spin)
             ang_avg_field.setToolTip(
                 "The sector's boundary rays draw live on the 2D Image Plot as you edit\n"
@@ -581,7 +594,7 @@ class ConsoleWidget(QWidget):
             self.circ_angle_min_spin.valueChanged.connect(self._update_circ_sector_overlay)
             self.circ_angle_max_spin.valueChanged.connect(self._update_circ_sector_overlay)
             layout.addWidget(_field("Min coverage", self.circ_min_coverage_spin))
-            layout.addWidget(_row(self.circ_median_check, self.circ_std_check))
+            layout.addWidget(_row(self.circ_median_check, self.circ_std_check, self.circ_gap_fill_check))
             self.circ_mask_draw_button = QPushButton("Draw Mask")
             self.circ_mask_draw_button.setToolTip(
                 "Draw a polygon on the 2D Image Plot (Pixel view) -- pixels inside it are\n"
@@ -603,6 +616,7 @@ class ConsoleWidget(QWidget):
             self.circ_min_coverage_spin = None
             self.circ_median_check = None
             self.circ_std_check = None
+            self.circ_gap_fill_check = None
             self.circ_mask_draw_button = None
             self.circ_mask_clear_button = None
             self.circ_mask_status_label = None
@@ -647,7 +661,13 @@ class ConsoleWidget(QWidget):
             self.cakecut_minus_spin = _double_spin(-360.0, 360.0, 1, -1.0, 0.5)
             self.cakecut_plus_spin = _double_spin(-360.0, 360.0, 1, 1.0, 0.5)
             layout.addWidget(_row(self.cakecut_check, self.cakecut_minus_spin, self.cakecut_plus_spin))
+            self.cakecut_gap_fill_check = QCheckBox("Gap fill (Cakecut)")
+            self.cakecut_gap_fill_check.setToolTip(
+                "Compensate detector gaps: each ring is split into azimuth bins and the bins\nlost in a gap are interpolated from their neighbours on the same ring.\nRemoves the steps a gap leaves on textured patterns. Mean only; missing\nruns wider than 60 deg (beam stop arm, horizon) are not filled."
+            )
+            layout.addWidget(self.cakecut_gap_fill_check)
         else:
+            self.cakecut_gap_fill_check = None
             self.cakecut_check = None
             self.cakecut_minus_spin = None
             self.cakecut_plus_spin = None
@@ -2023,6 +2043,7 @@ class ConsoleWidget(QWidget):
             "range_minus": self.cakecut_minus_spin.value() if cfg.has_cakecut and self.cakecut_minus_spin is not None else -1.0,
             "range_plus": self.cakecut_plus_spin.value() if cfg.has_cakecut and self.cakecut_plus_spin is not None else 1.0,
             "use_median": self.line_median_check.isChecked(),
+            "fill_gaps": self.cakecut_gap_fill_check.isChecked() if self.cakecut_gap_fill_check is not None else False,
             "y_pos_move": self.y_pos_move_spin.value() if self.y_pos_move_spin is not None else 0.0,
             "z_pos_move": self.z_pos_move_spin.value() if self.z_pos_move_spin is not None else 0.0,
             "accumulation": self.accum_check.isChecked() if self.accum_check is not None else False,
@@ -2056,6 +2077,7 @@ class ConsoleWidget(QWidget):
             f"Line 1D ready. Coverage median {diag.get('coverage_median', 'n/a')}, "
             f"low bins {diag.get('low_bin_count', 0)}, drops {diag.get('drop_bin_count', 0)}."
         )
+        status += _gap_fill_note(result)
         warning = result.get("warning")
         if warning:
             status += f" Warning: {warning}"
@@ -2186,6 +2208,7 @@ class ConsoleWidget(QWidget):
             "min_coverage": self.circ_min_coverage_spin.value(),
             "use_median": self.circ_median_check.isChecked(),
             "calc_std": self.circ_std_check.isChecked(),
+            "fill_gaps": self.circ_gap_fill_check.isChecked(),
         }
         result = cs.console_circular_average(payload)
         if not result.get("ok"):
@@ -2199,7 +2222,8 @@ class ConsoleWidget(QWidget):
         mask_note = " (mask applied)" if result.get("mask_active") else ""
         self._set_curve_status(
             f"Circular average ready{mask_note}. Coverage median {diag.get('coverage_median', 'n/a')}, "
-            f"low bins {diag.get('low_bin_count', 0)}, drops {diag.get('drop_bin_count', 0)}.",
+            f"low bins {diag.get('low_bin_count', 0)}, drops {diag.get('drop_bin_count', 0)}."
+            + _gap_fill_note(result),
             True,
         )
 

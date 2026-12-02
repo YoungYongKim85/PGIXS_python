@@ -219,6 +219,7 @@ TrXS의 대표적인 1D 처리 방식이다 (GIXS에는 없는 섹션).
 
 - **Ang. Avg (min/max)** — 평균낼 각도 범위(기본 0°~360°). 값을 바꾸면 2D 이미지 위에 섹터 경계선이 실시간으로 그려진다.
 - **Min coverage** — 이 값보다 커버리지(유효 픽셀 비율)가 낮은 q-bin은 NaN 처리한다 (기본 0.80).
+- **Gap fill** — 검출기 갭 보정(기본 꺼짐). 각 고리를 방위각 0.5° bin으로 나누고, 갭 때문에 비어 있는 bin을 같은 고리의 양쪽 이웃 값으로 선형 보간한 뒤 평균한다. 배향된 패턴(GIWAXS 등)에서 갭이 만드는 계단·꺼짐을 줄인다. 평균(Mean)에만 적용되고 Median을 켜면 무시된다. 측정된 이웃 사이가 60°보다 넓게 비어 있는 구간(빔스탑 팔, 지평선 아래 등)은 채우지 않는다. 채운 값은 측정값이 아니므로 상태 표시줄에 bin별 최대 복원 비율이 표시되고, Min coverage는 측정 + 복원 비율로 판정한다.
 - **Median** / **Std** 체크박스 — 평균 대신 중앙값 사용 / 표준편차도 함께 계산. **Std**를 켜고 **Plot (Circular Average)**을 실행하면, 1D Result에 계산된 표준편차가 **Y축(intensity) error bar**로 표시된다(각도 범위와 무관하게 Std 체크 여부로만 결정됨).
   - **계산 방식**: 지정한 각도 섹터(Ang. Avg) 안에서 q 값이 유효한(NaN 아니고 >0) 픽셀만 모아 픽셀 반경(빔 중심으로부터의 거리) 기준 1픽셀 폭 bin으로 나눈 뒤, bin마다 intensity를 평균(또는 Median 체크 시 중앙값)한다. q축 값은 그 bin에 실제로 들어간 픽셀들의 q_map 값 평균이다(기하학적으로 다시 계산한 값이 아니라 데이터 기반 평균).
   - **Mean(기본)은 bin 안 유효 픽셀의 단순 산술평균**이다(MATLAB과 같다). v0.3.13까지는 Huber 강건 평균을 썼는데, 배향된 박막의 Bragg 피크처럼 링의 일부 방위각에만 있는 신호를 이상치로 보고 대부분 지워 버려서 바꿨다. 핫 픽셀·우주선 스파이크가 걱정되면 Median을 고르거나 마스크로 제외한다. Std 계산 시 Mean 모드는 표본 표준편차(N−1, 픽셀이 1개인 bin은 비움), Median 모드는 `1.4826 × median(|값 - 중앙값|)`(MAD 기반)를 쓴다.
@@ -238,6 +239,7 @@ TrXS의 대표적인 1D 처리 방식이다 (GIXS에는 없는 섹션).
 - **Pos move (y,z)** — GIXS만 있음. 컷 라인을 빔 중심에서 얼마나 offset할지. angle이 0/180°일 때는 z만, 90°일 때는 y만 움직이고, 그 외 각도에서는 무시된다(Cakecut에는 영향 없음). TrXS는 항상 빔 중심을 지나므로 이 필드 자체가 없다.
   - **Pos move를 주면 X축의 의미가 바뀐다**: 오프셋된 컷은 Qz(수평 컷의 경우)가 0이 아닌 고정값인 자리를 지나므로, `|Q|`로 라벨하면 그 고정 성분이 계속 더해져 실제로 스캔하는 좌표를 나타내지 못한다. 그래서 오프셋이 0이 아닐 때는 컷을 따라 실제로 변하는 성분(수평 컷은 Qxy, 수직 컷은 Qz)의 크기를 X축으로 쓴다. 오프셋이 0이면 종전대로 `|Q|`를 쓴다. **Accumulation은 오프셋과 무관하게 항상 `|Q|`** 를 쓴다(MATLAB 원본과 동일).
 - **Cakecut** 체크박스(GIXS만) + minus/plus 각도 범위 — 기준 각도를 중심으로 한 각도 쐐기(wedge) 컷.
+- **Gap fill (Cakecut)** 체크박스(GIXS만) — Cakecut에 위 Circular Average의 Gap fill과 같은 검출기 갭 보정을 적용한다. Cakecut이 꺼져 있거나 Median이거나 Map format이 Pixel이 아니면 적용되지 않는다(재보간된 Qxy/Qz 이미지의 빈 영역은 측정된 적이 없는 곳이라 채울 대상이 아니다). 쐐기의 양 끝 바깥으로는 외삽하지 않는다.
 - **Accumulation** 체크박스(GIXS만) + minus/plus — 컷 라인에 수직인 픽셀 밴드 평균. 각도가 0/90/180일 때만 사용 가능. Cakecut과 동시에 켤 수 없다(하나 켜면 다른 하나는 자동으로 꺼짐).
   - **Cakecut 계산 방식**: 기준 각도(Line angle) 기준 ±(minus/plus) 범위 안에 들어가는 픽셀만 골라(각도는 빔 중심 기준 atan2로 계산), 그 픽셀들을 다시 픽셀 반경 1px 폭 bin으로 나눠 산술평균(또는 중앙값)을 낸다 — TrXS Circular Average와 같은 반경-binning 엔진을 각도 쐐기 하나에만 적용하는 셈이다.
   - **Accumulation 계산 방식**: 0°/90°/180°처럼 축에 정렬된 각도에서만 동작하며, 각도-binning이 아니라 컷 라인에 **수직인 픽셀 띠(band)**를 정하고(폭은 minus/plus, 위치는 Pos move) 그 띠를 라인 방향을 따라 평균 낸다(예: 90° 세로 컷이면 각 행마다 폭만큼의 열들을 평균해 행 하나당 값 하나). Std는 이 모드에서는 계산되지 않는다.
@@ -334,6 +336,7 @@ GIXS의 시리즈(여러 프레임을 한 번에) 버전이다. 시간/온도/�
 
 - **1D Ang** + **Position** 버튼 — 각도 지정, 2D 이미지 클릭으로도 설정 가능.
 - **Accum** minus/plus + **Accum On** 체크박스, **Cakecut** minus/plus + **Cakecut On** 체크박스 — 서로 배타적.
+- **Gap fill (Cakecut)** 체크박스 — 단일 프레임 GIXS 탭의 Gap fill (Cakecut)과 같은 검출기 갭 보정을 시리즈의 모든 프레임에 적용한다. Cakecut On일 때만 적용되고, Auto Refresh로 추가되는 프레임에도 같은 설정이 쓰인다.
 - **z-pos mv** / **y-pos mv** — 컷 위치를 빔 중심에서 얼마나 offset할지.
 - 위 항목을 바꾸면(q-Cal 이후) 2D 이미지 위에 해당 오버레이가 실시간으로 그려진다(1D 또는 Azimuthal 중 하나만 항상 표시됨).
 - **Exec Cut** 버튼 + **Normalize** 콤보(`None`/`IC`/`BC`) — 시리즈 전체에 대해 백그라운드로 컷을 실행(진행률 다이얼로그 "Exec Cut")하고 1D Plot Viewer를 그린다.
@@ -418,7 +421,7 @@ TrXS의 시리즈 버전. 구조는 GIXS-series와 비슷하지만 normal-incide
 ### 5.2 Circular Process (TrXS-series의 대표 1D 처리 — GIXS-series에는 없음)
 
 - **Ang. Avg (min/max)** — 평균 각도 범위. 값을 바꾸면 2D 이미지에 섹터 경계가 실시간으로 그려진다.
-- **Min coverage**, **Median** / **Std** 체크박스.
+- **Min coverage**, **Median** / **Std** / **Gap fill** 체크박스. Gap fill은 단일 프레임 TrXS 탭의 Gap fill과 같은 검출기 갭 보정이며(Median이면 무시), Auto Refresh로 추가되는 프레임과 배경(Bkg.)의 1D 계산에도 같은 설정이 쓰인다.
 - **Draw Mask** 버튼 — 큰 별도 창("Draw Circular Average Mask")에서 폴리곤을 클릭으로 그려 제외 영역을 지정.
 - **Clear Mask** 버튼, **Mask: none** 상태 라벨.
 - **Exec.** 버튼 — 시리즈 전체에 Circular Average를 백그라운드로 실행(진행률 다이얼로그 "Circular Exec").

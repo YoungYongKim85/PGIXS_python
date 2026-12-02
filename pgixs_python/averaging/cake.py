@@ -51,6 +51,7 @@ class CakeAverageResult:
     coverage_drop_bins: np.ndarray
     selected_pixel_count: int
     is_valid: bool
+    fill_fraction: np.ndarray | None = None
 
 
 def normalize_angle180(angle: np.ndarray | float) -> np.ndarray:
@@ -89,8 +90,11 @@ def cake_average(
     angle_range: tuple[float, float],
     use_median: bool = False,
     calc_std: bool = False,
+    fill_gaps: bool = False,
 ) -> CakeAverageResult:
     """Run a cake cut using precomputed Q and angle maps.
+
+    `fill_gaps`: see `radius_average`.
 
     The map convention mirrors MATLAB `CakeCut_gi_prep`: select pixels by
     relative angle around `reference_angle`, then radius-bin by detector pixel
@@ -130,7 +134,9 @@ def cake_average(
             is_valid=False,
         )
 
-    radial: RadiusAverageResult = radius_average(image, radius_map, use_median=use_median, calc_std=calc_std)
+    radial: RadiusAverageResult = radius_average(
+        image, radius_map, use_median=use_median, calc_std=calc_std, fill_gaps=fill_gaps
+    )
     return CakeAverageResult(
         reference_angle=float(reference_angle),
         angle_range=(float(angle_range[0]), float(angle_range[1])),
@@ -145,6 +151,7 @@ def cake_average(
         coverage_drop_bins=find_coverage_drop_bins(radial.coverage),
         selected_pixel_count=int(np.count_nonzero(selected)),
         is_valid=True,
+        fill_fraction=radial.fill_fraction,
     )
 
 

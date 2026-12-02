@@ -1216,3 +1216,19 @@ def test_load_series_names_a_detector_that_does_not_fit_the_files(tmp_path, tab)
     assert result["message"].startswith("Detector MarCCD does not match these files")
     assert "2167 x 2070" in result["message"]
     assert module.get_session().mask.shape == eiger.shape
+
+
+def test_gixs2_linecut_exec_fill_gaps_needs_cakecut(tmp_path):
+    center = (100.5, 100.5)
+    _load_series(tmp_path, n_frames=2, center=center, radii=[60.0, 70.0])
+    session = gs.get_session()
+    session.calibration.update({"beam_pos": center, "sdd_mm": 300.0, "energy_kev": 9.5})
+    session.calibration_loaded = True
+    assert gs.gixs2_qcal({})["ok"]
+
+    assert gs.gixs2_linecut_exec({"angle_deg": 90.0, "fill_gaps": True})["ok"]
+    assert session.last_1d["params"]["fill_gaps"] is False
+
+    cake = {"angle_deg": 90.0, "cakecut": True, "range_minus": -30.0, "range_plus": 30.0, "fill_gaps": True}
+    assert gs.gixs2_linecut_exec(cake)["ok"]
+    assert session.last_1d["params"]["fill_gaps"] is True

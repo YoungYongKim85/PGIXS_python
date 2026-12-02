@@ -877,6 +877,10 @@ def console_line_1d(payload: dict[str, Any]) -> dict[str, Any]:
         accum_minus = float(payload.get("accum_minus", -1.0))
         accum_plus = float(payload.get("accum_plus", 1.0))
         mapping = str(payload.get("mapping", "Pixel")).strip()
+        # Gap fill is a Cakecut option, only defined for the mean, and only for
+        # detector pixels: the blank areas of a re-interpolated Qxy/Qz or
+        # Alpha image were never measured, so they are not gaps to fill.
+        fill_gaps = bool(payload.get("fill_gaps", False)) and cakecut and not use_median and mapping == "Pixel"
     except (TypeError, ValueError) as exc:
         return {"ok": False, "message": f"Invalid line parameters: {exc}"}
 
@@ -962,6 +966,7 @@ def console_line_1d(payload: dict[str, Any]) -> dict[str, Any]:
                 reference_angle=angle_deg,
                 angle_range=(range_minus, range_plus),
                 use_median=use_median,
+                fill_gaps=fill_gaps,
             )
         if axis_aligned and (y_pos_move != 0.0 or z_pos_move != 0.0):
             perp_offset = z_pos_move if angle_deg in (0.0, 180.0) else y_pos_move
@@ -1053,6 +1058,7 @@ def console_line_1d(payload: dict[str, Any]) -> dict[str, Any]:
         "angle_deg": angle_deg,
         "mapping": mapping,
         "q_std": q_std_curve,
+        "fill_fraction": result.fill_fraction,
     }
     return {
         "ok": True,
@@ -1060,6 +1066,8 @@ def console_line_1d(payload: dict[str, Any]) -> dict[str, Any]:
         "angle_range": list(result.angle_range),
         "mapping": mapping,
         "coverage_diagnostics": _coverage_summary(result.coverage),
+        "fill_gaps": fill_gaps,
+        "fill_fraction_max": _max_fill_fraction(result.fill_fraction),
         "warning": q_uncertainty_warning,
         "preview": {
             "q": downsample_1d_for_json(result.q_axis, max_points=600),
@@ -1151,6 +1159,14 @@ def console_azimuthal_1d(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _max_fill_fraction(fill_fraction: np.ndarray | None) -> float | None:
+    """Largest share of a bin that gap filling reconstructed (None = off)."""
+
+    if fill_fraction is None or not np.size(fill_fraction):
+        return None
+    return float(np.nanmax(fill_fraction))
+
+
 def console_circular_average(payload: dict[str, Any]) -> dict[str, Any]:
     """TrXS `CircularAve_Callback`: q-binned average over an angle range.
 
@@ -1169,6 +1185,7 @@ def console_circular_average(payload: dict[str, Any]) -> dict[str, Any]:
         min_coverage = float(payload.get("min_coverage", 0.80))
         use_median = bool(payload.get("use_median", False))
         calc_std = bool(payload.get("calc_std", False))
+        fill_gaps = bool(payload.get("fill_gaps", False)) and not use_median
     except (TypeError, ValueError) as exc:
         return {"ok": False, "message": f"Invalid circular average parameters: {exc}"}
 
@@ -1193,13 +1210,17 @@ def console_circular_average(payload: dict[str, Any]) -> dict[str, Any]:
         use_median=use_median,
         calc_std=calc_std,
         keep_mask=keep_mask,
+        fill_gaps=fill_gaps,
     )
     if not result.is_valid:
         return {"ok": False, "message": "No pixels selected for this angular range."}
 
     intensity = np.asarray(result.intensity, dtype=np.float32).copy()
     coverage = np.asarray(result.coverage, dtype=np.float32)
-    below = np.isfinite(coverage) & (coverage < min_coverage)
+    # A filled bin is judged on measured plus reconstructed pixels, or the
+    # threshold would blank exactly the bins the fill was asked to repair.
+    judged = coverage if result.fill_fraction is None else coverage + result.fill_fraction
+    below = np.isfinite(coverage) & (judged < min_coverage)
     intensity[below] = np.nan
 
     # `sector_average` already computes this whenever calc_std=True (see
@@ -1219,6 +1240,7 @@ def console_circular_average(payload: dict[str, Any]) -> dict[str, Any]:
         "intensity": intensity,
         "coverage": coverage,
         "std": std,
+        "fill_fraction": result.fill_fraction,
     }
     return {
         "ok": True,
@@ -1226,6 +1248,8 @@ def console_circular_average(payload: dict[str, Any]) -> dict[str, Any]:
         "min_coverage": min_coverage,
         "mask_active": mask_active,
         "coverage_diagnostics": _coverage_summary(coverage),
+        "fill_gaps": fill_gaps,
+        "fill_fraction_max": _max_fill_fraction(result.fill_fraction),
         "preview": {
             "q": downsample_1d_for_json(result.q_axis, max_points=600),
             "intensity": downsample_1d_for_json(intensity, max_points=600),

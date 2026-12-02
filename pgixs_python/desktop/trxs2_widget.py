@@ -247,7 +247,11 @@ class TrXS2Widget(QWidget):
         layout.addWidget(_field("Min coverage", self.circ_min_coverage_spin))
         self.circ_median_check = QCheckBox("Median")
         self.circ_std_check = QCheckBox("Std")
-        layout.addWidget(_row(self.circ_median_check, self.circ_std_check))
+        self.circ_gap_fill_check = QCheckBox("Gap fill")
+        self.circ_gap_fill_check.setToolTip(
+            "Compensate detector gaps: each ring is split into azimuth bins and the bins\nlost in a gap are interpolated from their neighbours on the same ring.\nRemoves the steps a gap leaves on textured patterns. Mean only; missing\nruns wider than 60 deg (beam stop arm, horizon) are not filled."
+        )
+        layout.addWidget(_row(self.circ_median_check, self.circ_std_check, self.circ_gap_fill_check))
         self.circ_mask_draw_button = QPushButton("Draw Mask")
         self.circ_mask_draw_button.setToolTip(
             "Draw a polygon on the 2D Image Plot -- pixels inside it are excluded from Circular Average; "
@@ -1252,6 +1256,7 @@ class TrXS2Widget(QWidget):
             "min_coverage": self.circ_min_coverage_spin.value(),
             "use_median": self.circ_median_check.isChecked(),
             "calc_std": self.circ_std_check.isChecked(),
+            "fill_gaps": self.circ_gap_fill_check.isChecked(),
             "parallel": self.parallel_check.isChecked(),
         }
         self.circ_exec_button.setEnabled(False)

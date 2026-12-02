@@ -2458,3 +2458,26 @@ def test_editing_a_qmap_input_clears_the_qmap_done_indicator(tmp_path):
     console.sdd_spin.setValue(console.sdd_spin.value() + 25.0)
 
     assert console.qmap_button.property("state") is None
+
+
+def test_gap_fill_checkbox_reaches_the_circular_average(qapp, tmp_path):
+    """The "Gap fill" checkbox must turn the option on in the backend and
+    say so in the status line; unchecked, nothing changes."""
+
+    from pgixs_python.ui_backend import console_session as cs
+
+    console = _load_test_frame_trxs(tmp_path)
+    beam_y, beam_z = 12.0, 10.0
+    console.beam_y_spin.setValue(beam_y)
+    console.beam_z_spin.setValue(beam_z)
+    assert cs.console_qmap({"energy_kev": 9.5, "sdd_mm": 300.0, "beam_y": beam_y, "beam_z": beam_z})["ok"]
+    console.circ_min_coverage_spin.setValue(0.0)
+
+    console._on_circular_clicked()
+    assert cs.get_session().last_curve["fill_fraction"] is None
+    assert "Gap fill" not in console.curve_status_label.text()
+
+    console.circ_gap_fill_check.setChecked(True)
+    console._on_circular_clicked()
+    assert cs.get_session().last_curve["fill_fraction"] is not None
+    assert "Gap fill on" in console.curve_status_label.text()

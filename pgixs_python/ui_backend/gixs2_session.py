@@ -908,6 +908,7 @@ def gixs2_linecut_exec(payload: dict[str, Any]) -> dict[str, Any]:
         accum_minus = float(payload.get("accum_minus", -1.0))
         accum_plus = float(payload.get("accum_plus", 1.0))
         parallel = bool(payload.get("parallel", False))
+        fill_gaps = bool(payload.get("fill_gaps", False)) and cakecut and not use_median
     except (TypeError, ValueError) as exc:
         return {"ok": False, "message": f"Invalid line parameters: {exc}"}
 
@@ -915,7 +916,7 @@ def gixs2_linecut_exec(payload: dict[str, Any]) -> dict[str, Any]:
     kwargs = dict(
         angle_deg=angle_deg, cakecut=cakecut, range_minus=range_minus, range_plus=range_plus, use_median=use_median,
         y_pos_move=y_pos_move, z_pos_move=z_pos_move, accumulation=accumulation,
-        accum_minus=accum_minus, accum_plus=accum_plus, parallel=parallel,
+        accum_minus=accum_minus, accum_plus=accum_plus, parallel=parallel, fill_gaps=fill_gaps,
     )
     def _report(completed: int, total: int) -> None:
         _set_load_progress(completed, total, "1D cut")

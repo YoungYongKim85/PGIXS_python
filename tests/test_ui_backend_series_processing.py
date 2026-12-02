@@ -559,3 +559,40 @@ def test_compute_experiment_x_axis_falls_back_to_frame_numbers_when_never_logged
     values, label = compute_experiment_x_axis("Angle", np.array([0.0, 1.0, 2.0]), np.full((3, 3), np.nan))
     np.testing.assert_allclose(values, [1.0, 2.0, 3.0])
     assert label == "Frame"
+
+
+def test_process_circular_stack_fill_gaps_keeps_gap_bins_and_matches_the_plain_mean_elsewhere():
+    center = (100.5, 100.5)
+    stack = _synthetic_ring_stack(n_frames=2, center=center, radii=[60.0, 64.0]).astype(np.float32)
+    stack[:, 70:74, :] = np.nan  # a module gap
+    radius_map = build_circular_radius_map(_q_map(center), center)
+
+    plain = process_circular_stack(stack, radius_map, min_coverage=0.99)
+    filled = process_circular_stack(stack, radius_map, min_coverage=0.99, fill_gaps=True)
+    median = process_circular_stack(stack, radius_map, min_coverage=0.99, fill_gaps=True, use_median=True)
+
+    assert np.count_nonzero(np.isfinite(filled.intensity)) > np.count_nonzero(np.isfinite(plain.intensity))
+    untouched = np.isfinite(plain.intensity) & (plain.coverage == 1.0)
+    np.testing.assert_allclose(filled.intensity[untouched], plain.intensity[untouched], rtol=1e-5)
+    # The fill is not defined for the median, so it is ignored there.
+    plain_median = process_circular_stack(stack, radius_map, min_coverage=0.99, use_median=True)
+    np.testing.assert_array_equal(median.intensity, plain_median.intensity)
+
+
+def test_process_linecut_stack_fill_gaps_applies_to_cakecut_only():
+    center = (100.5, 100.5)
+    stack = _synthetic_ring_stack(n_frames=2, center=center, radii=[60.0, 64.0]).astype(np.float32)
+    stack[:, 40:44, :] = np.nan
+    q_map = _q_map(center)
+    from pgixs_python.averaging.cake import pixel_angle_map
+
+    angle_map = pixel_angle_map(stack.shape[1:], center=center)
+    cake = dict(angle_deg=90.0, cakecut=True, range_minus=-40.0, range_plus=40.0)
+
+    line_plain = process_linecut_stack(stack, q_map, angle_map, center, angle_deg=90.0)
+    line_fill = process_linecut_stack(stack, q_map, angle_map, center, angle_deg=90.0, fill_gaps=True)
+    cake_plain = process_linecut_stack(stack, q_map, angle_map, center, **cake)
+    cake_fill = process_linecut_stack(stack, q_map, angle_map, center, fill_gaps=True, **cake)
+
+    np.testing.assert_array_equal(line_fill.intensity, line_plain.intensity)
+    assert not np.array_equal(cake_fill.intensity, cake_plain.intensity, equal_nan=True)

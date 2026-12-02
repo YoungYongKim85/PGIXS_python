@@ -981,3 +981,15 @@ def test_trxs2_auto_refresh_needs_an_imported_series(tmp_path):
 
     assert not ts.trxs2_auto_refresh({"directory": str(tmp_path)})["ok"]
     assert ts.get_session().stack.shape[0] == 1
+
+
+def test_trxs2_circular_exec_fill_gaps_is_remembered_for_refresh_and_background(tmp_path):
+    center = (100.5, 100.5)
+    _load_series(tmp_path, n_frames=1, center=center, radii=[60.0])
+    _qcal(center)
+
+    assert ts.trxs2_circular_exec({"fill_gaps": True})["ok"]
+    assert ts.get_session().last_1d["params"]["fill_gaps"] is True
+
+    assert ts.trxs2_circular_exec({"fill_gaps": True, "use_median": True})["ok"]
+    assert ts.get_session().last_1d["params"]["fill_gaps"] is False

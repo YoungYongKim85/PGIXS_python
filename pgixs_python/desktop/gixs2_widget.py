@@ -315,6 +315,11 @@ class GIXS2Widget(QWidget):
         self.cakecut_plus_spin = _double_spin(-180.0, 180.0, 1, 1.0, 1.0)
         self.cakecut_check = QCheckBox("Cakecut On")
         layout.addWidget(_split_row(_field("Cakecut", self.cakecut_minus_spin, self.cakecut_plus_spin, label_width=56), self.cakecut_check))
+        self.cakecut_gap_fill_check = QCheckBox("Gap fill (Cakecut)")
+        self.cakecut_gap_fill_check.setToolTip(
+            "Compensate detector gaps: each ring is split into azimuth bins and the bins\nlost in a gap are interpolated from their neighbours on the same ring.\nRemoves the steps a gap leaves on textured patterns. Mean only; missing\nruns wider than 60 deg (beam stop arm, horizon) are not filled."
+        )
+        layout.addWidget(self.cakecut_gap_fill_check)
         self.z_pos_move_spin = _double_spin(-1.0e5, 1.0e5, 2, 0.0, 1.0)
         self.y_pos_move_spin = _double_spin(-1.0e5, 1.0e5, 2, 0.0, 1.0)
         layout.addWidget(_split_row(_field("z-pos mv", self.z_pos_move_spin, label_width=56), _field("y-pos mv", self.y_pos_move_spin, label_width=56)))
@@ -1494,6 +1499,7 @@ class GIXS2Widget(QWidget):
         payload = {
             "angle_deg": self.phi_spin.value(),
             "cakecut": self.cakecut_check.isChecked(),
+            "fill_gaps": self.cakecut_gap_fill_check.isChecked(),
             "range_minus": self.cakecut_minus_spin.value(),
             "range_plus": self.cakecut_plus_spin.value(),
             "y_pos_move": self.y_pos_move_spin.value(),
