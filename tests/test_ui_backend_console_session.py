@@ -1661,3 +1661,63 @@ def test_coverage_median_is_rounded_for_the_status_line():
     summary = cs._coverage_summary(np.array([0.9353212416172028] * 5 + [np.nan], dtype=np.float32))
     assert summary["coverage_median"] == 0.935
     assert cs._coverage_summary(np.array([np.nan, np.nan], dtype=np.float32))["coverage_median"] is None
+
+
+def _circular_session_with_gap(tmp_path):
+    cs.reset_session()
+    frame_path = tmp_path / "frame.h5"
+    _write_synthetic_frame(frame_path, shape=(64, 64))
+    _load(frame_path, mode="trxs")
+    session = cs.get_session()
+    session.calibration_loaded = True
+    cs.console_qmap({"energy_kev": 9.5, "sdd_mm": 300.0, "beam_y": 32.0, "beam_z": 32.0})
+    for name in ("data", "corrected_data"):
+        image = getattr(session, name)
+        if image is not None:
+            image = np.array(image, dtype=np.float32)
+            image[20:23, :] = np.nan  # a module gap
+            setattr(session, name, image)
+    return session
+
+
+def test_console_circular_average_gap_fill_keeps_bins_the_threshold_would_blank(tmp_path):
+    session = _circular_session_with_gap(tmp_path)
+    params = {"angle_min": 0, "angle_max": 360, "min_coverage": 0.99}
+
+    plain = cs.console_circular_average(params)
+    plain_finite = int(np.count_nonzero(np.isfinite(session.last_curve["intensity"])))
+    filled = cs.console_circular_average({**params, "fill_gaps": True})
+    filled_finite = int(np.count_nonzero(np.isfinite(session.last_curve["intensity"])))
+
+    assert plain["ok"] and filled["ok"]
+    assert plain["fill_gaps"] is False and plain["fill_fraction_max"] is None
+    assert filled["fill_gaps"] is True and filled["fill_fraction_max"] > 0.0
+    assert filled_finite > plain_finite
+    assert session.last_curve["fill_fraction"] is not None
+
+
+def test_console_circular_average_gap_fill_is_off_for_median(tmp_path):
+    _circular_session_with_gap(tmp_path)
+
+    payload = cs.console_circular_average({"angle_min": 0, "angle_max": 360, "use_median": True, "fill_gaps": True})
+
+    assert payload["ok"], payload.get("message")
+    assert payload["fill_gaps"] is False
+
+
+def test_console_line_1d_gap_fill_applies_to_cakecut_only(tmp_path):
+    cs.reset_session()
+    frame_path = tmp_path / "frame.h5"
+    _write_synthetic_frame(frame_path)
+    _load(frame_path)
+    cs.get_session().calibration_loaded = True
+    assert cs.console_qmap(
+        {"energy_kev": 9.5, "sdd_mm": 300.0, "beam_y": 24.0, "beam_z": 24.0, "incident_angle_deg": 0.2}
+    )["ok"]
+
+    line = cs.console_line_1d({"angle_deg": 90.0, "fill_gaps": True})
+    cake = cs.console_line_1d({"angle_deg": 90.0, "cakecut": True, "range_minus": -30.0, "range_plus": 30.0, "fill_gaps": True})
+
+    assert line["ok"] and line["fill_gaps"] is False
+    assert cake["ok"] and cake["fill_gaps"] is True
+    assert cs.get_session().last_curve["fill_fraction"] is not None

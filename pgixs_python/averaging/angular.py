@@ -101,6 +101,7 @@ class SectorAverageResult:
     sector_pixel_count: int
     full_pixel_count: int
     is_valid: bool
+    fill_fraction: np.ndarray | None = None
 
 
 def make_sector_mask(
@@ -140,6 +141,7 @@ def sector_average(
     use_median: bool = False,
     calc_std: bool = False,
     keep_mask: np.ndarray | None = None,
+    fill_gaps: bool = False,
 ) -> SectorAverageResult:
     """Radius-bin average inside an angular sector with coverage sidecars.
 
@@ -165,7 +167,9 @@ def sector_average(
 
     sector_bins = build_radius_bin_map(q, center, sector_geom_mask)
     if sector_bins.is_valid:
-        radial: RadiusAverageResult = radius_average(image, sector_bins, use_median=use_median, calc_std=calc_std)
+        radial: RadiusAverageResult = radius_average(
+            image, sector_bins, use_median=use_median, calc_std=calc_std, fill_gaps=fill_gaps
+        )
         full_ring_counts = _estimate_full_counts_for_sector_bins(center, finite_q, radial.r_axis)
         low_coverage = np.flatnonzero(radial.coverage < 0.15)
         drop_bins = find_coverage_drop_bins(radial.coverage)
@@ -185,6 +189,7 @@ def sector_average(
             sector_pixel_count=int(np.count_nonzero(sector_geom_mask)),
             full_pixel_count=int(np.count_nonzero(finite_q)),
             is_valid=True,
+            fill_fraction=radial.fill_fraction,
         )
 
     empty_f = np.array([], dtype=np.float32)
