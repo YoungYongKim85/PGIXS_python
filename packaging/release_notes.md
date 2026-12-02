@@ -4,6 +4,31 @@ creates when a v* tag is pushed; gh appends its auto-generated commit list
 below it. This file is release-specific -- update it before tagging.
 -->
 
+## v0.3.20 — 검출기 갭 보정 / Gap fill
+
+- **Gap fill**(기본 꺼짐)을 켜면 Circular Average와 Cakecut에서 검출기 갭이 만드는 계단·꺼짐을 줄입니다.
+  - 각 고리를 방위각 0.5° 구간으로 나누고, 갭 때문에 빈 구간을 같은 고리의 양쪽 이웃 값으로
+    보간한 뒤 평균합니다. 방위각에 따라 세기가 다른 패턴(GIWAXS, 배향된 시료)에서 효과가 있습니다.
+  - 측정된 이웃 사이가 60°보다 넓게 빈 구간(빔스탑 팔, 지평선 아래, 쐐기 끝)은 채우지 않습니다.
+  - 평균(Mean)에만 적용됩니다. 2D 이미지는 그대로입니다.
+  - 회절점이 갭 안에 통째로 들어간 경우는 복원되지 않습니다. 갭 근처의 개별 피크 세기는
+    켠 결과와 끈 결과를 비교해 보세요.
+- 위치: TrXS와 TrXS-series의 **Gap fill**, GIXS와 GIXS-series의 **Gap fill (Cakecut)**
+  (GIXS는 Map format이 Pixel일 때만).
+- TrXS의 Min coverage는 Gap fill을 켜면 측정 + 복원 비율로 판정합니다. 시리즈 탭은 Auto Refresh와
+  TrXS-series 배경에도 같은 설정을 씁니다.
+- 끈 상태의 결과는 이전 버전과 같습니다. MATLAB 버전(v2.6.0)에도 같은 기능이 들어갔습니다.
+
+An optional detector-gap fill for the circular average and the cake cut. Each
+ring is split into 0.5° azimuth bins, and the bins lost in a gap are
+interpolated from their measured neighbours on the same ring before averaging.
+This removes the steps and dips a gap leaves on patterns whose intensity
+depends on azimuth. Missing runs wider than 60° are not filled, it applies to
+the mean only, and a Bragg spot lying entirely inside a gap cannot be
+recovered. Off by default; results are unchanged when it is off.
+
+---
+
 ## v0.3.19 — Load Info 뒤 ai 픽셀 칸 갱신 / ai pixel box follows Load Info
 
 - **GIXS-series**: Load Series 때 파일의 incidence angle이 ai(degree) 칸에 들어가도, Load Info 전에는
