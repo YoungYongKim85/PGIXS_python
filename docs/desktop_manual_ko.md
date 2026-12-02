@@ -336,6 +336,7 @@ GIXS의 시리즈(여러 프레임을 한 번에) 버전이다. 시간/온도/�
 
 - **1D Ang** + **Position** 버튼 — 각도 지정, 2D 이미지 클릭으로도 설정 가능.
 - **Accum** minus/plus + **Accum On** 체크박스, **Cakecut** minus/plus + **Cakecut On** 체크박스 — 서로 배타적.
+- **Gap fill (Cakecut)** 체크박스 — 단일 프레임 GIXS 탭의 Gap fill (Cakecut)과 같은 검출기 갭 보정을 시리즈의 모든 프레임에 적용한다. Cakecut On일 때만 적용되고, Auto Refresh로 추가되는 프레임에도 같은 설정이 쓰인다.
 - **z-pos mv** / **y-pos mv** — 컷 위치를 빔 중심에서 얼마나 offset할지.
 - 위 항목을 바꾸면(q-Cal 이후) 2D 이미지 위에 해당 오버레이가 실시간으로 그려진다(1D 또는 Azimuthal 중 하나만 항상 표시됨).
 - **Exec Cut** 버튼 + **Normalize** 콤보(`None`/`IC`/`BC`) — 시리즈 전체에 대해 백그라운드로 컷을 실행(진행률 다이얼로그 "Exec Cut")하고 1D Plot Viewer를 그린다.
@@ -420,7 +421,7 @@ TrXS의 시리즈 버전. 구조는 GIXS-series와 비슷하지만 normal-incide
 ### 5.2 Circular Process (TrXS-series의 대표 1D 처리 — GIXS-series에는 없음)
 
 - **Ang. Avg (min/max)** — 평균 각도 범위. 값을 바꾸면 2D 이미지에 섹터 경계가 실시간으로 그려진다.
-- **Min coverage**, **Median** / **Std** 체크박스.
+- **Min coverage**, **Median** / **Std** / **Gap fill** 체크박스. Gap fill은 단일 프레임 TrXS 탭의 Gap fill과 같은 검출기 갭 보정이며(Median이면 무시), Auto Refresh로 추가되는 프레임과 배경(Bkg.)의 1D 계산에도 같은 설정이 쓰인다.
 - **Draw Mask** 버튼 — 큰 별도 창("Draw Circular Average Mask")에서 폴리곤을 클릭으로 그려 제외 영역을 지정.
 - **Clear Mask** 버튼, **Mask: none** 상태 라벨.
 - **Exec.** 버튼 — 시리즈 전체에 Circular Average를 백그라운드로 실행(진행률 다이얼로그 "Circular Exec").

@@ -790,6 +790,7 @@ def trxs2_circular_exec(payload: dict[str, Any]) -> dict[str, Any]:
         use_median = bool(payload.get("use_median", False))
         calc_std = bool(payload.get("calc_std", False))
         parallel = bool(payload.get("parallel", False))
+        fill_gaps = bool(payload.get("fill_gaps", False)) and not use_median
     except (TypeError, ValueError) as exc:
         return {"ok": False, "message": f"Invalid circular average parameters: {exc}"}
 
@@ -811,7 +812,7 @@ def trxs2_circular_exec(payload: dict[str, Any]) -> dict[str, Any]:
         result = process_circular_stack(
             _data_for_processing(), radius_map, use_median=use_median, calc_std=calc_std,
             correction_factor=_processing_correction(), gap_buffer=_SESSION.gap_buffer,
-            min_coverage=min_coverage, progress_callback=_report, parallel=parallel,
+            min_coverage=min_coverage, progress_callback=_report, parallel=parallel, fill_gaps=fill_gaps,
         )
     except ValueError as exc:
         return {"ok": False, "message": str(exc)}
@@ -822,7 +823,7 @@ def trxs2_circular_exec(payload: dict[str, Any]) -> dict[str, Any]:
     _SESSION.last_1d = {
         "kind": "circular",
         "x_axis": result.x_axis, "intensity": result.intensity, "coverage": result.coverage, "std": result.std,
-        "params": {"use_median": use_median, "calc_std": calc_std, "min_coverage": min_coverage},
+        "params": {"use_median": use_median, "calc_std": calc_std, "min_coverage": min_coverage, "fill_gaps": fill_gaps},
     }
     _background_cuts()
     _SESSION.auto_met = "circular"
@@ -1002,7 +1003,8 @@ def _background_cuts() -> None:
     last = _SESSION.last_1d
     if last is not None and last.get("kind") == "circular" and _SESSION.circular_radius_map is not None:
         _SESSION.bkg_1d = radius_average(
-            blanked, _SESSION.circular_radius_map, use_median=last["params"]["use_median"], calc_std=False
+            blanked, _SESSION.circular_radius_map, use_median=last["params"]["use_median"], calc_std=False,
+            fill_gaps=last["params"].get("fill_gaps", False),  # the background gets the sample's reduction
         ).intensity
     elif last is not None and last.get("kind") == "line1d" and _SESSION.qmap is not None:
         try:

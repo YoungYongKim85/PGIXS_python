@@ -185,6 +185,7 @@ def process_linecut_stack(
     progress_callback: Callable[[int, int], None] | None = None,
     parallel: bool = False,
     max_workers: int | None = None,
+    fill_gaps: bool = False,
 ) -> SeriesCurveResult:
     """1D Plot Process across a whole series -- same dispatch as
     `console_session.console_line_1d` (plain angle cut / Cakecut wedge /
@@ -194,6 +195,9 @@ def process_linecut_stack(
     every frame -- lets a caller drive a progress dialog for a real series
     (hundreds to thousands of frames), same convention as
     `load_h5_series`'s own `progress_callback`.
+
+    `fill_gaps` applies the detector-gap fill of `radius_average` to the
+    Cakecut wedge only (mean only), as `console_line_1d` does.
 
     `parallel=True` runs each frame's own `cake_average`/
     `accumulation_average` call on a `ThreadPoolExecutor` (same toggle
@@ -226,6 +230,7 @@ def process_linecut_stack(
     axis_aligned = angle_deg in (0.0, 90.0, 180.0)
     if accumulation and not axis_aligned:
         raise ValueError("Accumulation cut only supports angle 0, 90, or 180 degrees.")
+    fill_gaps = fill_gaps and not use_median
 
     n_frames = stack.shape[0]
     change_ai = q_map_stack is not None
@@ -244,7 +249,7 @@ def process_linecut_stack(
         if cakecut:
             return cake_average(
                 frame, frame_q_map, angle_map, center=center, reference_angle=angle_deg,
-                angle_range=(range_minus, range_plus), use_median=use_median,
+                angle_range=(range_minus, range_plus), use_median=use_median, fill_gaps=fill_gaps,
             )
         if axis_aligned and (y_pos_move != 0.0 or z_pos_move != 0.0):
             perp_offset = z_pos_move if angle_deg in (0.0, 180.0) else y_pos_move
@@ -371,6 +376,7 @@ def process_circular_stack(
     max_workers: int | None = None,
     correction_factor: np.ndarray | None = None,
     gap_buffer: np.ndarray | None = None,
+    fill_gaps: bool = False,
 ) -> SeriesCircularResult:
     """Circular Average across a whole series -- same q-binned average as
     `console_session.console_circular_average`, run once per frame against
@@ -392,12 +398,14 @@ def process_circular_stack(
 
     if not radius_map.is_valid:
         raise ValueError("No valid radius bins for this circular-average geometry.")
+    fill_gaps = fill_gaps and not use_median  # the gap fill is only defined for the mean
 
     n_frames = stack.shape[0]
 
     def _run_frame(i: int):
         return radius_average(
-            apply_correction_to(stack[i], correction_factor, gap_buffer), radius_map, use_median=use_median, calc_std=calc_std
+            apply_correction_to(stack[i], correction_factor, gap_buffer), radius_map,
+            use_median=use_median, calc_std=calc_std, fill_gaps=fill_gaps,
         )
 
     results = [None] * n_frames
@@ -426,7 +434,10 @@ def process_circular_stack(
     for result in results:
         intensity = np.asarray(result.intensity, dtype=np.float32).copy()
         coverage = np.asarray(result.coverage, dtype=np.float32)
-        below = np.isfinite(coverage) & (coverage < min_coverage)
+        # Filled bins are judged on measured plus reconstructed pixels, as
+        # in `console_circular_average`.
+        judged = coverage if result.fill_fraction is None else coverage + result.fill_fraction
+        below = np.isfinite(coverage) & (judged < min_coverage)
         intensity[below] = np.nan
         intensity_rows.append(intensity)
         coverage_rows.append(coverage)
