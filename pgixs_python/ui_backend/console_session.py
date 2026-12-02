@@ -877,8 +877,10 @@ def console_line_1d(payload: dict[str, Any]) -> dict[str, Any]:
         accum_minus = float(payload.get("accum_minus", -1.0))
         accum_plus = float(payload.get("accum_plus", 1.0))
         mapping = str(payload.get("mapping", "Pixel")).strip()
-        # Gap fill is a Cakecut option; it is only defined for the mean.
-        fill_gaps = bool(payload.get("fill_gaps", False)) and cakecut and not use_median
+        # Gap fill is a Cakecut option, only defined for the mean, and only for
+        # detector pixels: the blank areas of a re-interpolated Qxy/Qz or
+        # Alpha image were never measured, so they are not gaps to fill.
+        fill_gaps = bool(payload.get("fill_gaps", False)) and cakecut and not use_median and mapping == "Pixel"
     except (TypeError, ValueError) as exc:
         return {"ok": False, "message": f"Invalid line parameters: {exc}"}
 

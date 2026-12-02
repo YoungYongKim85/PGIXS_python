@@ -1721,3 +1721,9 @@ def test_console_line_1d_gap_fill_applies_to_cakecut_only(tmp_path):
     assert line["ok"] and line["fill_gaps"] is False
     assert cake["ok"] and cake["fill_gaps"] is True
     assert cs.get_session().last_curve["fill_fraction"] is not None
+
+    # Not for the re-interpolated image: its blank areas were never measured.
+    remapped = cs.console_line_1d(
+        {"angle_deg": 90.0, "cakecut": True, "range_minus": -30.0, "range_plus": 30.0, "fill_gaps": True, "mapping": "Qxy/Qz"}
+    )
+    assert remapped.get("fill_gaps", False) is False
