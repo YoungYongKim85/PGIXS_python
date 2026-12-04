@@ -321,3 +321,46 @@ def test_broad_beam_stop_edge_does_not_outrank_a_sharp_lone_ring():
     accepted = [c for c in report.candidates if c.accepted]
     assert [round(c.fitted_radius) for c in accepted] == [400]
     assert accepted[0].order == 1
+
+
+def test_one_ring_is_never_counted_twice():
+    """Two rough peaks inside one fit window (a ring plus a shoulder) both fit
+    to that ring; it must take its order once, or it counts twice in the
+    median SDD and accepted_count."""
+
+    true_sdd, pixel_size_mm, energy_kev = 300.0, 0.075, 9.5
+    wavelength = 12.398419843320026 / energy_kev
+    radii = [
+        true_sdd * np.tan(2.0 * np.arcsin(standard_q_value("Silver behenate", order) * wavelength / (4.0 * np.pi))) / pixel_size_mm
+        for order in range(1, 5)
+    ]
+    r_axis, intensity, coverage = _synthetic_multi_ring_profile(radii, ring_sigma=1.5)
+    intensity += 150.0 * np.exp(-((r_axis - (radii[1] + 9.0)) ** 2) / (2.0 * 1.5**2))  # shoulder by ring 2
+
+    report = analyze_sdd_candidates(r_axis, intensity, coverage, "Silver behenate", energy_kev, pixel_size_mm)
+
+    fitted_to_ring_2 = [c for c in report.candidates if abs(c.fitted_radius - radii[1]) < 3.0]
+    assert len(fitted_to_ring_2) == 2  # the setup does make the duplicate
+    orders = [c.order for c in report.candidates if c.order is not None]
+    assert len(orders) == len(set(orders))
+    assert report.accepted_count == len({c.order for c in report.candidates if c.accepted})
+
+
+def test_a_rejected_ring_says_why():
+    """A ring in the series but rejected on fit quality read "No" with an
+    empty message; the user could not tell why it was left out."""
+
+    sdd, pixel_size_mm, energy_kev = 300.0, 0.075, 9.5
+    wavelength = 12.398419843320026 / energy_kev
+    radii = [
+        sdd * np.tan(2.0 * np.arcsin(standard_q_value("Silver behenate", order) * wavelength / (4.0 * np.pi))) / pixel_size_mm
+        for order in range(1, 5)
+    ]
+    r_axis, intensity, coverage = _synthetic_multi_ring_profile(radii, ring_sigma=1.5)
+    noisy = np.abs(r_axis - radii[2]) < 25
+    intensity[noisy] += np.random.default_rng(0).normal(0.0, 120.0, noisy.sum())  # a poor fit at order 3
+
+    report = analyze_sdd_candidates(r_axis, intensity, coverage, "Silver behenate", energy_kev, pixel_size_mm)
+
+    third = next(c for c in report.candidates if c.order == 3)
+    assert not third.accepted and third.message.startswith("Fit R²") and "< 0.85" in third.message

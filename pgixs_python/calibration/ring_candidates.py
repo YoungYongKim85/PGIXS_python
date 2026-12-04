@@ -268,6 +268,16 @@ def _assign_ring_orders(
                 order, expected = min(predicted.items(), key=lambda kv: abs(kv[1] - radius))
                 if abs(radius - expected) <= max(RING_MATCH_REL * expected, RING_MATCH_PX):
                     matched[row] = order
+            # Two rough peaks inside one fit window both fit to the same ring;
+            # one ring is one order, or it counts twice in the median SDD.
+            best_row: dict[int, int] = {}
+            for row, order in matched.items():
+                other = best_row.get(order)
+                if other is None or np.nan_to_num(candidates[row].r_square, nan=-np.inf) > np.nan_to_num(
+                    candidates[other].r_square, nan=-np.inf
+                ):
+                    best_row[order] = row
+            matched = {row: order for order, row in best_row.items()}
 
             runs: list[list[int]] = []
             for order in sorted(set(matched.values())):
@@ -292,6 +302,12 @@ def _assign_ring_orders(
                     and trial[row].r_square >= min_r_square
                     and trial[row].coverage >= min_coverage
                 )
+                # Say why, or a ring with a sensible SDD just reads "No".
+                if not trial[row].accepted and not trial[row].message:
+                    if not trial[row].r_square >= min_r_square:
+                        trial[row].message = f"Fit R² {trial[row].r_square:.2f} < {min_r_square:g}"
+                    elif not trial[row].coverage >= min_coverage:
+                        trial[row].message = f"Coverage {trial[row].coverage:.2f} < {min_coverage:g}"
             series = max(runs, key=lambda run: (len(run), sum(c.accepted for c in trial if c.order in run)))
             for c in trial:
                 if c.order is not None and c.order not in series:
