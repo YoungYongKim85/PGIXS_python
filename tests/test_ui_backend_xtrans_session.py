@@ -93,6 +93,16 @@ def test_xtrans_save_writes_a_file(tmp_path):
     assert (tmp_path / "Transmittance_Si_8_to_10.dat").exists()
 
 
+def test_xtrans_save_does_not_overwrite_a_run_that_differs_only_in_density(tmp_path):
+    base = {"chem_formula": "Si", "thickness_um": 100.0, "energy_min": 8.0, "energy_max": 10.0, "n_points": 5, "mode": "Transmittance"}
+    paths = []
+    for density in (2.329, 1.0):
+        xs.xtrans_calculate({**base, "mass_density": density})
+        paths.append(xs.xtrans_save({"directory": str(tmp_path)})["path"])
+    assert paths == [str(tmp_path / "Transmittance_Si_8_to_10.dat"), str(tmp_path / "Transmittance_Si_8_to_10_2.dat")]
+    assert (tmp_path / paths[0]).read_text() != (tmp_path / paths[1]).read_text()
+
+
 def test_set_session_isolates_two_independent_sessions():
     """Regression for any caller serving more than one user at a time:
     each owns an XTransSession and swaps it in before dispatching, so one

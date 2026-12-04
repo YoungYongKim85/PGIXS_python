@@ -16,7 +16,7 @@ from typing import Any
 
 import numpy as np
 
-from pgixs_python.export.data_export import OneDExport, save_1d_data
+from pgixs_python.export.data_export import OneDExport, save_1d_data, unused_path
 from pgixs_python.physics.refrac import refrac
 
 
@@ -118,7 +118,7 @@ def penetration_save(payload: dict[str, Any]) -> dict[str, Any]:
     # same angle range doesn't overwrite this one.
     formula = re.sub(r"[^\w.-]+", "_", r["chem_formula"])
     filename = f"PenetrationDepth_{formula}_{r['energy_kev']:g}keV_{r['angle_min']:g}_to_{r['angle_max']:g}.dat"
-    path = Path(directory) / filename
+    path = unused_path(Path(directory) / filename)
 
     export = OneDExport(x=r["x"], intensity=r["y"], x_label=r["x_label"], intensity_label=r["y_label"])
     try:

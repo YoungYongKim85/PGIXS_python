@@ -16,7 +16,7 @@ from typing import Any
 
 import numpy as np
 
-from pgixs_python.export.data_export import OneDExport, save_1d_data
+from pgixs_python.export.data_export import OneDExport, save_1d_data, unused_path
 from pgixs_python.physics.refrac import refrac
 
 _MODES = ("Transmittance", "Critical Angle", "SLD (Real)", "SLD (Imag)")
@@ -138,7 +138,7 @@ def xtrans_save(payload: dict[str, Any]) -> dict[str, Any]:
     # energy range doesn't overwrite the first.
     formula = re.sub(r"[^\w.-]+", "_", r["chem_formula"])
     filename = f"{mode_slug}_{formula}_{r['energy_min']:g}_to_{r['energy_max']:g}.dat"
-    path = Path(directory) / filename
+    path = unused_path(Path(directory) / filename)
 
     export = OneDExport(x=r["x"], intensity=r["y"], x_label=r["x_label"], intensity_label=r["y_label"])
     try:

@@ -25,6 +25,20 @@ class OneDExport:
     intensity_label: str = "intensity"
 
 
+def unused_path(path: str | Path) -> Path:
+    """`path`, or `name_2.ext`, `name_3.ext`, ... if it is taken: a second
+    calculation that differs only in what the name leaves out (density,
+    thickness) must not silently replace the first file."""
+
+    path = Path(path)
+    n = 2
+    candidate = path
+    while candidate.exists():
+        candidate = path.with_name(f"{path.stem}_{n}{path.suffix}")
+        n += 1
+    return candidate
+
+
 def save_1d_data(file_path: str | Path, data: OneDExport, include_diagnostics: bool = False) -> Path:
     """Save 1D curve data as CSV or whitespace DAT.
 
