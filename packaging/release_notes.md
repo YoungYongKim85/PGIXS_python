@@ -4,6 +4,28 @@ creates when a v* tag is pushed; gh appends its auto-generated commit list
 below it. This file is release-specific -- update it before tagging.
 -->
 
+## v0.3.21 — 웹 점검 반영 / Fixes from the web review
+
+- **GIXS / TrXS**: q-Map Cal. 뒤 Grid Remove나 BKG sub. & Norm.을 하면 웹 화면의 전체 보기가 보정 전
+  이미지로 나오던 문제를 고쳤습니다. 확대하거나 곡선을 뽑을 때는 원래 보정된 이미지를 썼습니다.
+  q 맵을 버리는 Load Info 뒤에도 화면이 지금 이미지로 다시 그려집니다.
+- **SDD Calibration**:
+  - Smart Auto Run에서 한 고리 근처의 거친 피크 두 개가 같은 고리로 맞춰지면 그 고리가 두 번
+    세어질 수 있었습니다. 차수마다 R²가 더 좋은 하나만 씁니다.
+  - 고리 계열에 들었지만 R²나 coverage 때문에 빠진 고리에 이유가 붙습니다(예: `Fit R² 0.73 < 0.85`).
+  - 출력 폴더를 비우면 이미지 옆에 저장하는데, 그 폴더에 쓸 수 없으면 이유를 알려 줍니다.
+- **XTrans / Penetration**: Save 파일 이름이 이미 있으면 덮어쓰지 않고 `_2`, `_3`을 붙입니다. 밀도나
+  두께만 다른 계산이 앞의 파일을 지우던 문제입니다. 이름 규칙은 그대로입니다.
+- Silver behenate 1차 q는 `0.1052 Å⁻¹`를 그대로 씁니다(문헌값 0.1076과 다름, 의도한 값).
+
+Fixes found while reviewing the web app: the full view after Grid Remove or
+BKG sub. & Norm. (and after a Load Info that drops the q-map) now shows the
+image the crops and cuts use; Smart Auto Run counts each ring once and says
+why a ring was rejected; SDD Save reports an unwritable folder instead of
+failing; XTrans and Penetration saves no longer overwrite a different run.
+
+---
+
 ## v0.3.20 — 검출기 갭 보정 / Gap fill
 
 - **Gap fill**(기본 꺼짐)을 켜면 Circular Average와 Cakecut에서 검출기 갭이 만드는 계단·꺼짐을 줄입니다.
