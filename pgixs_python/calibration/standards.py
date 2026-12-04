@@ -5,6 +5,9 @@ from __future__ import annotations
 
 STANDARD_BASE_Q = {
     "sebs": 0.01916,
+    # Kept on purpose (decided 2026-12-04): the value the desktop and the
+    # manual use, not the literature 0.1076 (d = 58.38 A); changing it moves
+    # every calibrated SDD by about 2.3%.
     "silver behenate": 0.1052,
     "mesoporous silica": 0.059264,
     "sucrose": 0.5933,
