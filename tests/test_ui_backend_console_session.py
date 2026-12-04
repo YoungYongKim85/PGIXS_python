@@ -9,6 +9,7 @@ from pgixs_python.io.image_loader import load_image_file
 from pgixs_python.io.two_d_info import load_two_d_info_h5
 from pgixs_python.processing.corrections import apply_detector_correction
 from pgixs_python.ui_backend import console_session as cs
+from pgixs_python.ui_backend.preview import downsample_2d_for_json
 
 
 def _write_synthetic_frame(path, shape=(48, 48), seed=0):
@@ -903,6 +904,9 @@ def test_console_normalize_invalidates_a_stale_corrected_data_from_an_earlier_qc
         session.corrected_data, apply_detector_correction(session.data, session.correction_factor), equal_nan=True
     )
     assert not np.array_equal(session.corrected_data, session.data, equal_nan=True)
+    # The Pixel view draws this preview: it must be the corrected image the
+    # crops and cuts use, not `data`.
+    assert committed["preview"] == downsample_2d_for_json(session.corrected_data, max_points=1024)
 
 
 def test_console_save_requires_qmap(tmp_path):
@@ -1570,7 +1574,8 @@ def test_console_grid_remove_after_qmap_is_not_a_silent_no_op(tmp_path):
     )["ok"]
     assert cs.get_session().corrected_data is not None
 
-    assert cs.console_grid_remove({})["ok"]
+    removed = cs.console_grid_remove({})
+    assert removed["ok"]
 
     # The stale corrected copy must be gone: it is rebuilt from the
     # grid-removed `data` with the cached detector-correction factor.
@@ -1578,6 +1583,7 @@ def test_console_grid_remove_after_qmap_is_not_a_silent_no_op(tmp_path):
     np.testing.assert_allclose(
         session.corrected_data, apply_detector_correction(session.data, session.correction_factor), equal_nan=True
     )
+    assert removed["preview"] == downsample_2d_for_json(session.corrected_data, max_points=1024)
 
 
 def test_gap_buffer_is_blanked_for_1d_reductions_but_not_for_the_image(tmp_path):

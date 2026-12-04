@@ -372,7 +372,7 @@ def console_grid_remove(payload: dict[str, Any]) -> dict[str, Any]:  # noqa: ARG
     return {
         "ok": True,
         "message": report.message,
-        "preview": downsample_2d_for_json(corrected, max_points=1024),
+        "preview": downsample_2d_for_json(_shown_image(), max_points=1024),
     }
 
 
@@ -467,8 +467,17 @@ def console_normalize(payload: dict[str, Any]) -> dict[str, Any]:
     return {
         "ok": True,
         "message": f"Applied {report.method} normalization.",
-        "preview": downsample_2d_for_json(preview, max_points=1024),
+        "preview": downsample_2d_for_json(_shown_image(), max_points=1024),
     }
+
+
+def _shown_image() -> np.ndarray:
+    """What the Pixel view shows: the detector-corrected copy once q-Map Cal.
+    has made one (every render, crop and cut uses it), else `data`. A
+    preview of `data` there drew the uncorrected image at full view while
+    zooming in showed the corrected one."""
+
+    return _SESSION.corrected_data if _SESSION.corrected_data is not None else _SESSION.data
 
 
 def _recorrect_after_data_change() -> None:
