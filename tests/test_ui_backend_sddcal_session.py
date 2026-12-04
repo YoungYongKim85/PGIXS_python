@@ -356,6 +356,34 @@ def test_sddcal_save_writes_json_and_mat_readable_by_load_info(tmp_path):
         np.testing.assert_allclose(loaded_std.beam_center, [100.5, 100.5])
 
 
+def test_sddcal_save_beside_a_read_only_image_says_why(tmp_path):
+    """A blank output folder saves beside the image; on a read-only data
+    folder that raised, and the page showed only "HTTP 500"."""
+
+    import os
+
+    s.reset_session()
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    frame_path = data_dir / "frame.h5"
+    _write_synthetic_ring_frame(frame_path, center=(100.5, 100.5), ring_radius=60.0)
+    _load(frame_path)
+    s.sddcal_set_center({"y": 100.5, "z": 100.5})
+    s.sddcal_radial_profile({})
+    fit = s.sddcal_fit_peak({"mode": "single", "c1": 40.0, "c2": 80.0})
+    s.sddcal_calc_sdd({"pixel_radius": fit["center"], "order": 1, "standard_sample": "Silver behenate", "energy_kev": 9.5})
+
+    data_dir.chmod(0o555)
+    try:
+        if os.access(data_dir, os.W_OK):
+            pytest.skip("running as a user who can write anywhere")
+        payload = s.sddcal_save({})
+    finally:
+        data_dir.chmod(0o755)
+    assert payload["ok"] is False
+    assert "Could not write" in payload["message"] and "output folder you can write to" in payload["message"]
+
+
 def test_sddcal_save_writes_the_session_center_verbatim_to_every_format(tmp_path):
     """Regression, superseding an earlier "mat의 경우 1씩 더해야돼" rule: that
     rule assumed the session center is a 0-based numpy index, but it is not.

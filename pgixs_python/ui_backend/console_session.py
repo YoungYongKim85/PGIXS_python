@@ -332,7 +332,11 @@ def console_load_info(payload: dict[str, Any]) -> dict[str, Any]:
         _SESSION.last_curve = None
         message = "New calibration loaded: run q-Map Cal. again."
 
-    return {"ok": True, "path": path, "calibration": _json_calibration(), "message": message}
+    result = {"ok": True, "path": path, "calibration": _json_calibration(), "message": message}
+    if message:
+        # The corrected copy is gone; the Pixel view must stop showing it.
+        result["preview"] = downsample_2d_for_json(_shown_image(), max_points=1024)
+    return result
 
 
 def _grid_removed_background(frame: np.ndarray) -> np.ndarray:

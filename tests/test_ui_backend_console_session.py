@@ -1632,6 +1632,10 @@ def test_console_load_info_after_qmap_drops_the_stale_qmap(tmp_path):
     assert "q-Map" in payload["message"]
     session = cs.get_session()
     assert session.qmap is None and session.angle_map is None and session.corrected_data is None
+    # The page was still drawing the corrected copy at full view: it gets
+    # the image as it now is.
+    assert payload["preview"] == downsample_2d_for_json(session.data, max_points=1024)
+    assert "preview" not in cs.console_load_info(info)  # nothing dropped, nothing to redraw
 
 
 def test_q_space_cuts_blank_the_gap_shoulder_before_regridding(tmp_path):

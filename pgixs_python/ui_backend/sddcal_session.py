@@ -525,7 +525,10 @@ def sddcal_save(payload: dict[str, Any]) -> dict[str, Any]:
 
     source = Path(_SESSION.source_path)
     out_dir = Path(payload["out_dir"]) if payload.get("out_dir") else source.parent
-    out_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        out_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        return {"ok": False, "message": f"Could not create the output folder {out_dir}: {exc.strerror or exc}"}
     stem = f"{source.stem}_standard"
 
     # `_SESSION.center` is 1-based, the same convention MATLAB uses and the
@@ -551,7 +554,13 @@ def sddcal_save(payload: dict[str, Any]) -> dict[str, Any]:
     )
 
     json_path = out_dir / f"{stem}.json"
-    save_standard_calibration_json(json_path, calibration_json)
+    try:
+        save_standard_calibration_json(json_path, calibration_json)
+    except OSError as exc:
+        # A blank output folder means beside the image, and beamline data
+        # folders are often read-only: say so instead of a bare HTTP 500.
+        hint = " Choose an output folder you can write to." if not payload.get("out_dir") else ""
+        return {"ok": False, "message": f"Could not write {json_path}: {exc.strerror or exc}.{hint}"}
 
     mat_path = out_dir / f"{stem}.mat"
     mat_message = ""
