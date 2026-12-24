@@ -4,6 +4,26 @@ creates when a v* tag is pushed; gh appends its auto-generated commit list
 below it. This file is release-specific -- update it before tagging.
 -->
 
+## v0.3.22 — 빔 센터 자동 찾기 / Automatic beam center
+
+- **SDD Calibration의 Smart Auto Run**이 빔 센터를 미리 찍지 않아도 이미지 전체의 링에서 센터를
+  찾습니다. 시작 센터가 어디든 결과가 같습니다.
+  - 센터를 찾지 못하면 경고를 띄우고, 예전처럼 지정한 센터 근처에서 맞춥니다. 이때는 센터를 직접 확인하세요.
+  - 센터가 검출기 안에 있고 표준 시료의 링이 보여야 합니다. Eiger4M 실측 이미지로만 확인했습니다.
+- 경사진 배경 위의 약한 링에서 피팅이 벗어나 링 차수가 밀리고 SDD가 두 배로 나올 수 있던 문제를
+  고쳤습니다.
+- **결과가 달라질 수 있습니다**: 같은 표준 이미지라도 예전 버전과 센터, SDD가 다르게 나올 수 있습니다.
+
+Smart Auto Run now finds the beam center from all the rings in the image, so
+it no longer depends on the center you start from. If the search fails it
+warns and refines the center you set, as before. The center must be on the
+detector with the standard's rings visible; checked on measured Eiger4M images
+only. A weak ring on a sloped background no longer throws the fit off, which
+could double the SDD. The center and SDD of the same standard image can differ
+from earlier versions.
+
+---
+
 ## v0.3.21 — 웹 점검 반영 / Fixes from the web review
 
 - **GIXS / TrXS**: q-Map Cal. 뒤 Grid Remove나 BKG sub. & Norm.을 하면 웹 화면의 전체 보기가 보정 전
