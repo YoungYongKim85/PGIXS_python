@@ -101,7 +101,7 @@ MATLAB 버전의 `SDDcal_gui.m`(+ `OneDplotpixel_gui.m`/`OneDplotpixelR_gui.m`)�
 
 **Smart Auto Run**
 
-- **SMART AUTO RUN** 버튼 — Center [Y, Z]가 대략 맞은 상태에서 누르면, 빔 중심을 자동으로 미세 조정하고, 캘리브레이션 링들을 자동으로 탐색해서 SDD까지 한 번에 계산해준다(로컬 refinement이므로 중심이 너무 많이 틀어져 있으면 먼저 Manual Calibration으로 대략 맞춰야 한다).
+- **SMART AUTO RUN** 버튼 — 이미지 전체의 링에서 빔 중심을 자동으로 찾고, 캘리브레이션 링들을 탐색해서 SDD까지 한 번에 계산해준다. Center [Y, Z]를 미리 맞출 필요가 없고, 중심이 검출기 갭 안에 있어도 된다. 링이 약하거나 부족해 중심을 확정할 수 없으면 경고를 띄우고, 현재 Center [Y, Z] 근처에서 국소 보정만 한다 — 이때는 **Set C**로 대략 맞춘 뒤 다시 실행한다.
 - 결과 **후보 테이블**(Candidate table) — 컬럼: **Radius, Order, Coverage, R2, SDD, Use**. 찾은 링 후보들과 각각 채택 여부("Yes"/"No")가 표시된다.
   - **1단계 — 대략적인 피크 탐색**: 반경 프로파일에서 `반경 > 50px`이고 `coverage ≥ 0.80`인 구간만 남긴 뒤(그 안에서만 탐색), 전체 프로파일 최댓값의 3%를 prominence 기준으로 피크를 찾는다(최대 7개 후보). 유효 구간 사이에 빈 곳(gap)이 있어도 탐색 시퀀스에서는 이어붙여진 것처럼 취급된다.
   - **2단계 — 후보별 정밀 피팅**: 각 대략적 피크 위치를 중심으로 ±30px 창에서 위의 가우시안 모델로 다시 피팅해 정밀 반경과 R²를 구한다.
@@ -134,9 +134,9 @@ MATLAB 버전의 `SDDcal_gui.m`(+ `OneDplotpixel_gui.m`/`OneDplotpixelR_gui.m`)�
 ### 2.3 작업 순서 정리
 
 1. (선택) Directory 설정 → **LOAD IMAGE DATA**로 캘리브런트 이미지 불러오기.
-2. **Set C** 클릭 또는 Center [Y, Z] 직접 입력 + **Update Center**로 중심을 대략 잡는다.
+2. (수동 경로만) **Set C** 클릭 또는 Center [Y, Z] 직접 입력 + **Update Center**로 중심을 대략 잡는다.
 3. (선택, 더 정밀하게 잡고 싶으면) **Y_Plot (Fit)**/**Z_Plot (Fit)**/**Rad.Ave (Fit)** → **1. Select Data Range** → **2. Gaussian Fit Peak(s)** → **Apply to Center**.
-4. **추천 경로**: 중심이 대략 맞았으면 **SMART AUTO RUN** 한 번으로 중심 미세조정 + 링 탐색 + SDD 계산까지 끝낸다.
+4. **추천 경로**: 불러온 뒤 바로 **SMART AUTO RUN** 한 번으로 중심 찾기 + 링 탐색 + SDD 계산까지 끝낸다.
    **수동 경로**: Rad.Ave (Fit)로 Pixel Radius를 구한 뒤, Standard/Order/Energy를 지정하고 **Calc SDD**.
 5. **Save Calibration**으로 캘리브레이션 파일을 저장한다 (GIXS/TrXS의 Load Info에서 사용).
 

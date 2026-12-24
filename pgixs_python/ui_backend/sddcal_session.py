@@ -10,7 +10,7 @@ GIXS/TrXS's own "Load Info" already reads back (`.json`/`.mat`).
 
 `sddcal_calc_sdd` is the manual path (pixel radius + standard sample +
 order + energy -> SDD); `sddcal_auto_run` is "Smart Auto Run" -- automatic
-beam-center refinement (`calibration.center_refine`) + multi-ring
+beam-center search (`calibration.beamcenter`) + multi-ring
 candidate search and order assignment (`calibration.ring_candidates`),
 matching `SDDcal_gui.m`'s `AutoRun_Callback` step for step. Both funnel
 into the same `_SESSION.sdd_result`/`sddcal_save`.
@@ -32,6 +32,7 @@ from pgixs_python.calibration.calibration_io import (
     save_standard_calibration_mat,
     save_standard_calibration_std,
 )
+from pgixs_python.calibration.beamcenter import find_center
 from pgixs_python.calibration.center_refine import fine_tune_center, refine_center_from_ring
 from pgixs_python.calibration.peak_fit import fit_gaussian_peak
 from pgixs_python.calibration.ring_candidates import SDDCandidateReport, analyze_sdd_candidates, candidates_to_dicts
@@ -388,26 +389,9 @@ def sddcal_calc_sdd(payload: dict[str, Any]) -> dict[str, Any]:
     return {"ok": True, **_SESSION.sdd_result}
 
 
-def sddcal_auto_run(payload: dict[str, Any]) -> dict[str, Any]:
-    """"Smart Auto Run": automatic beam-center refinement + multi-ring SDD
-    candidate search, matching `SDDcal_gui.m`'s `AutoRun_Callback` step for
-    step. Starts from whatever center is already set (`_SESSION.center`)
-    -- like MATLAB, this is a *local* refinement, not a global search, so
-    it needs a reasonably close starting point (e.g. a rough click), not a
-    blind image-center guess."""
-
-    if _SESSION.data is None:
-        return {"ok": False, "message": "Load a detector image first."}
-
-    standard_sample = str(payload.get("standard_sample", "Silver behenate"))
-    try:
-        energy_kev = float(payload.get("energy_kev", 9.5))
-    except (TypeError, ValueError) as exc:
-        return {"ok": False, "message": f"Invalid energy: {exc}"}
-
-    # Both refinement steps fall back like AutoRun_Callback's own try/catch,
-    # but say so: the center they leave behind fixes every q axis downstream.
-    warnings: list[str] = []
+def _refine_center_locally(warnings: list[str]) -> tuple[float, float]:
+    """`AutoRun_Callback`'s original center steps, from `_SESSION.center`:
+    needs a reasonably close starting point (e.g. a rough click)."""
 
     # Step 1: coarse center refinement (circle fit to the strongest ring).
     approx_y, approx_z = _SESSION.center
@@ -437,6 +421,39 @@ def sddcal_auto_run(payload: dict[str, Any]) -> dict[str, Any]:
                     refined_y, refined_z = fine_tune_center(_SESSION.data, (refined_y, refined_z), target_radius)
     except Exception as exc:  # noqa: BLE001 - best-effort; keep the step-1 center on failure.
         warnings.append(f"Center fine-tuning failed ({exc}); keeping the coarse center. Please verify it.")
+
+    return refined_y, refined_z
+
+
+def sddcal_auto_run(payload: dict[str, Any]) -> dict[str, Any]:
+    """"Smart Auto Run": automatic beam-center search + multi-ring SDD
+    candidate search, matching `SDDcal_gui.m`'s `AutoRun_Callback` step for
+    step. The center comes from the whole image (`beamcenter.find_center`);
+    the one already set (`_SESSION.center`) is only the fallback's start."""
+
+    if _SESSION.data is None:
+        return {"ok": False, "message": "Load a detector image first."}
+
+    standard_sample = str(payload.get("standard_sample", "Silver behenate"))
+    try:
+        energy_kev = float(payload.get("energy_kev", 9.5))
+    except (TypeError, ValueError) as exc:
+        return {"ok": False, "message": f"Invalid energy: {exc}"}
+
+    # Every fallback says so: the center it leaves behind fixes every q axis
+    # downstream.
+    warnings: list[str] = []
+
+    # Steps 1-2: search the whole image for the rings' common center. Only when
+    # they do not pin it, refine locally from the center the user set.
+    try:
+        found, _, visible = find_center(_SESSION.data)
+        refined_y, refined_z = float(found[0]) + 1.0, float(found[1]) + 1.0  # 0-based -> 1-based
+        if visible < 0.55:
+            warnings.append(f"Only {visible:.0%} of the most complete ring is visible: the center may be off by up to 1 px.")
+    except Exception as exc:  # noqa: BLE001
+        warnings.append(f"Automatic center search failed ({exc}); refined the center you set instead. Please verify it.")
+        refined_y, refined_z = _refine_center_locally(warnings)
 
     _move_center(round(refined_y, 2), round(refined_z, 2))
 
