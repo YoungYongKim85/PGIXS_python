@@ -84,10 +84,8 @@ On the **SDD Calibration** tab:
    see.
 2. Enter the photon energy: **10.3502 keV** (this is λ = 1.1979 Å).
 3. Leave **Standard** at `Silver behenate`.
-4. Tick **Set C** and click roughly in the middle of the rings. It does not
-   have to be accurate — the next step refines it. Anywhere within ~10 pixels
-   is fine.
-5. Click **SMART AUTO RUN**.
+4. Click **SMART AUTO RUN**. It finds the beam centre from the rings by
+   itself; no starting centre is needed.
 
 Expected result:
 

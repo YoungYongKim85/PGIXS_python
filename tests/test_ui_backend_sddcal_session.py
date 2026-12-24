@@ -270,15 +270,16 @@ def test_sddcal_auto_run_end_to_end_on_a_synthetic_multi_ring_frame(tmp_path):
     with h5py.File(frame_path, "w") as handle:
         handle.create_dataset("entry/data/data", data=data[None, :, :])
     _load(frame_path)
-    # A realistic "roughly clicked" starting guess, a few px off.
-    s.sddcal_set_center({"y": true_center[0] + 4.0, "z": true_center[1] - 3.0})
+    # Nowhere near the beam: the center is searched for, not refined.
+    s.sddcal_set_center({"y": 40.0, "z": 330.0})
 
     result = s.sddcal_auto_run({"standard_sample": "Silver behenate", "energy_kev": energy_kev})
 
     assert result["ok"], result.get("message")
-    assert result["center"][0] == pytest.approx(true_center[0], abs=2.0)
-    assert result["center"][1] == pytest.approx(true_center[1], abs=2.0)
+    assert result["center"][0] == pytest.approx(true_center[0], abs=0.1)
+    assert result["center"][1] == pytest.approx(true_center[1], abs=0.1)
     assert result["sdd_mm"] == pytest.approx(true_sdd, rel=0.05)
+    assert not result["warnings"]
     assert result["accepted_count"] >= 2
     assert len(result["candidates"]) >= 2
     assert s.get_session().sdd_result is not None
@@ -286,9 +287,7 @@ def test_sddcal_auto_run_end_to_end_on_a_synthetic_multi_ring_frame(tmp_path):
 
 
 def test_sddcal_auto_run_on_real_silver_behenate_data_matches_reference_sdd():
-    """End-to-end against real data, starting from a realistic close guess
-    (not a blind image-center guess -- Smart Auto Run is a local
-    refinement, matching MATLAB's own AutoRun_Callback). The reference SDD
+    """End-to-end against real data. The reference SDD
     (214.84mm) comes from testdata/Cooling/standard's saved .std
     calibration for this exact frame."""
 
@@ -419,7 +418,7 @@ def test_sddcal_save_writes_the_session_center_verbatim_to_every_format(tmp_path
 
 
 def test_sddcal_auto_run_says_so_when_center_refinement_fails(tmp_path, monkeypatch):
-    """Both refinement steps fall back to the center the user clicked. That
+    """Every center step falls back to the center the user clicked. That
     center fixes every q axis downstream, so a silent fallback is a wrong
     calibration that looks like a right one."""
 
@@ -443,10 +442,15 @@ def test_sddcal_auto_run_says_so_when_center_refinement_fails(tmp_path, monkeypa
     def boom(*args, **kwargs):
         raise RuntimeError("circle fit did not converge")
 
+    def no_rings(*args, **kwargs):
+        raise ValueError("no reliable center: too few rings")
+
+    monkeypatch.setattr(s, "find_center", no_rings)
     monkeypatch.setattr(s, "refine_center_from_ring", boom)
     result = s.sddcal_auto_run({"standard_sample": "Silver behenate", "energy_kev": energy_kev})
 
     assert result["ok"], result.get("message")
+    assert any("Automatic center search failed" in w and "too few rings" in w for w in result["warnings"])
     assert any("Center refinement failed" in w and "did not converge" in w for w in result["warnings"])
 
 

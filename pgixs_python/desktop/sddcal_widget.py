@@ -178,9 +178,9 @@ class SDDcalWidget(QWidget):
         layout.addWidget(_divider("Smart Auto Run"))
         self.auto_run_button = QPushButton("SMART AUTO RUN")
         self.auto_run_button.setToolTip(
-            "Automatically refine the beam center, search for calibration rings,\n"
-            "and compute SDD. This is a *local* refinement -- Center [Y, Z] should\n"
-            "already be roughly right first (Mark / Update Center)."
+            "Automatically find the beam center, search for calibration rings,\n"
+            "and compute SDD. No starting center is needed; if the rings are too\n"
+            "weak to find it, Center [Y, Z] is refined locally and a warning is shown."
         )
         self.auto_run_button.clicked.connect(self._on_auto_run_clicked)
         layout.addWidget(self.auto_run_button)
