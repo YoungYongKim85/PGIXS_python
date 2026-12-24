@@ -364,3 +364,23 @@ def test_a_rejected_ring_says_why():
 
     third = next(c for c in report.candidates if c.order == 3)
     assert not third.accepted and third.message.startswith("Fit R²") and "< 0.85" in third.message
+
+
+def test_weak_ring_on_a_sloped_background_keeps_its_place_in_the_series():
+    """Regression (CenterPos WAXS/20261208_sb_0001): AgBH orders 2-6 with
+    order 1 lost at the beam stop. The fit of the weak 5th ring, seeded from
+    the moments of its whole window, ran off along the sloped background
+    (298 -> 320 px). Without order 5 the series stopped at 4, "orders 1, 2, 3"
+    won, and the SDD came out doubled."""
+
+    energy_kev = 11.2
+    true_sdd = 240.3
+    r2, r3, r4, r5, r6 = _agbh_radii(true_sdd, range(2, 7), energy_kev)
+    r_axis, intensity, coverage = _synthetic_multi_ring_profile([r2, r3, r4, r6], n_bins=450)
+    intensity += 60.0 * np.exp(-((r_axis - r5) ** 2) / (2.0 * 2.0**2)) + np.clip(r_axis - (r5 - 5.0), 0.0, 60.0)
+
+    report = analyze_sdd_candidates(r_axis, intensity, coverage, "Silver behenate", energy_kev, 0.075)
+
+    assert [c.order for c in report.candidates] == [2, 3, 4, 5, 6]
+    assert report.candidates[3].fitted_radius == pytest.approx(r5, abs=1.0)
+    assert report.final_sdd == pytest.approx(true_sdd, rel=0.005)

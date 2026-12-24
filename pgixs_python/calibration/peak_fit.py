@@ -6,10 +6,10 @@ and `OneDplotpixel_gui.m`/`OneDplotpixelR_gui.m`'s inline fits share
 `scipy.optimize.curve_fit` instead of MATLAB's Curve Fitting Toolbox.
 
 MATLAB seeds the fit from a quick `fit(x, y, 'gauss1')` toolbox pre-fit
-(`OneDplotpixel_gui.m`) or a fixed `sigma=2.0` guess (`fitPGIXSGaussianPeak.m`);
-neither is available here, so both call sites are served by a single
-moment-estimation initial guess -- a standard, dependency-free substitute for
-seeding a single-peak Gaussian fit.
+(`OneDplotpixel_gui.m`) or the caller's rough center and a fixed `sigma=2.0`
+(`fitPGIXSGaussianPeak.m`). Here the toolbox pre-fit is replaced by a
+moment-estimation initial guess; with `window_center` given, MATLAB's second
+seed is tried as well and the better fit is kept.
 """
 
 from __future__ import annotations
@@ -105,12 +105,23 @@ def fit_gaussian_peak(
     # offset would make the min(y) start guess infeasible and fail the fit.
     lower = [0.0, x_min, 0.1, min(0.0, offset0)]
     upper = [np.inf, x_max, span, float(np.max(y_roi))]
-    p0 = [amp0, np.clip(center0, x_min, x_max), np.clip(sigma0, 0.1, span), offset0]
+    seeds = [(center0, sigma0)]
+    if window_center is not None:
+        # Moments of the whole window follow a sloped background, not a weak
+        # ring on it, and the fit then runs off to a very broad Gaussian.
+        seeds.append((float(window_center), 2.0))
 
-    try:
-        popt, _ = curve_fit(_gaussian, x_roi, y_roi, p0=p0, bounds=(lower, upper), maxfev=5000)
-    except (RuntimeError, ValueError) as exc:
-        return _failed(str(exc))
+    fits = []
+    error = ""
+    for center_guess, sigma_guess in seeds:
+        p0 = [amp0, np.clip(center_guess, x_min, x_max), np.clip(sigma_guess, 0.1, span), offset0]
+        try:
+            fits.append(curve_fit(_gaussian, x_roi, y_roi, p0=p0, bounds=(lower, upper), maxfev=5000)[0])
+        except (RuntimeError, ValueError) as exc:
+            error = str(exc)
+    if not fits:
+        return _failed(error)
+    popt = min(fits, key=lambda p: float(np.sum((y_roi - _gaussian(x_roi, *p)) ** 2)))
 
     amplitude, center, sigma, offset = (float(v) for v in popt)
     if not np.isfinite(center):
