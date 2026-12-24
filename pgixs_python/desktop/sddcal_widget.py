@@ -176,6 +176,9 @@ class SDDcalWidget(QWidget):
         self.pixel_radius_spin = _double_spin(0.0, 1.0e6, 2, 0.0, 1.0)
 
         layout.addWidget(_divider("Smart Auto Run"))
+        # Above the button: the Energy box itself can be scrolled out of view.
+        self.energy_note_label = _muted("")
+        layout.addWidget(self.energy_note_label)
         self.auto_run_button = QPushButton("SMART AUTO RUN")
         self.auto_run_button.setToolTip(
             "Automatically find the beam center, search for calibration rings,\n"
@@ -197,6 +200,7 @@ class SDDcalWidget(QWidget):
         layout.addWidget(_divider("Calc SDD"))
         layout.addWidget(_field("Standard / Order", self.standard_combo, self.order_combo))
         layout.addWidget(_field("Energy [keV] / Pixel", self.energy_spin, self.pixel_radius_spin))
+        self._filled_energy = self.energy_spin.value()
 
         self.calc_sdd_button = QPushButton("Calc SDD")
         self.calc_sdd_button.clicked.connect(self._on_calc_sdd_clicked)
@@ -363,10 +367,26 @@ class SDDcalWidget(QWidget):
         center_y, center_z = result["center"]
         self.center_y_spin.setValue(center_y)
         self.center_z_spin.setValue(center_z)
+        self._fill_energy(result["energy_kev"], result["energy_source"])
         self._reset_contrast()
         self._render_image()
         self._update_pixel_dependent_buttons(loaded=True)
         self._set_status(f"Loaded {'x'.join(str(v) for v in result['shape'])} from {result['path']}.", True)
+
+    def _fill_energy(self, energy_kev: float | None, source: str | None) -> None:
+        """Suggest the last calibration's energy, unless one was typed."""
+
+        if energy_kev is None:
+            self.energy_note_label.setText("No earlier calibration found: enter the energy.")
+            return
+        name = "/".join(Path(source).parts[-2:])
+        if self.energy_spin.value() != self._filled_energy:
+            note = f"Energy kept as typed. Last calibration: {energy_kev:g} keV ({name})."
+        else:
+            self.energy_spin.setValue(energy_kev)
+            self._filled_energy = self.energy_spin.value()
+            note = f"Energy {energy_kev:g} keV is from the last calibration ({name}). Check the actual energy."
+        self.energy_note_label.setText(_wrap_long_tokens(note))
 
     def _reset_contrast(self) -> None:
         """Back to the 0/0 auto-contrast sentinel, so a newly loaded image

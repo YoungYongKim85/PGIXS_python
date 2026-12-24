@@ -28,6 +28,7 @@ from scipy.signal import find_peaks
 from pgixs_python.averaging.pixel_radial import compute_radial_profile
 from pgixs_python.calibration.calibration_io import (
     StandardCalibration,
+    last_saved_energy,
     save_standard_calibration_json,
     save_standard_calibration_mat,
     save_standard_calibration_std,
@@ -132,6 +133,7 @@ def sddcal_load(payload: dict[str, Any]) -> dict[str, Any]:
 
     rows, cols = masked.shape
     _SESSION.center = (cols / 2.0, rows / 2.0)
+    last_energy = last_saved_energy(file_path)
 
     return {
         "ok": True,
@@ -139,6 +141,9 @@ def sddcal_load(payload: dict[str, Any]) -> dict[str, Any]:
         "shape": list(masked.shape),
         "center": list(_SESSION.center),
         "pixel_size_mm": _SESSION.pixel_size_mm,
+        # From an earlier calibration, so a suggestion: the image has none.
+        "energy_kev": last_energy[0] if last_energy else None,
+        "energy_source": str(last_energy[1]) if last_energy else None,
         "mask_report": {
             "fallback_used": detector_mask.report.fallback_used,
             "message": detector_mask.report.message,

@@ -330,3 +330,20 @@ def test_sddcal_widget_save_writes_calibration(qapp, tmp_path):
     assert (tmp_path / "frame_standard.json").exists()
     assert (tmp_path / "frame_standard.mat").exists()
     assert (tmp_path / "frame_standard.std").exists()
+
+
+def test_sddcal_widget_fills_the_last_calibration_energy_but_keeps_a_typed_one(qapp):
+    widget = SDDcalWidget()
+
+    widget._fill_energy(None, None)
+    assert widget.energy_spin.value() == 9.5
+    assert "enter the energy" in widget.energy_note_label.text()
+
+    widget._fill_energy(11.2, "/data/20261208/a_standard.json")
+    assert widget.energy_spin.value() == 11.2
+    assert "a_standard.json" in widget.energy_note_label.text().replace("\u200b", "")
+
+    widget.energy_spin.setValue(8.95)
+    widget._fill_energy(11.2, "/data/20261208/a_standard.json")
+    assert widget.energy_spin.value() == 8.95
+    assert "kept as typed" in widget.energy_note_label.text()

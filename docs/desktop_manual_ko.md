@@ -115,6 +115,7 @@ MATLAB 버전의 `SDDcal_gui.m`(+ `OneDplotpixel_gui.m`/`OneDplotpixelR_gui.m`)�
 
 - **Standard / Order** — Standard 콤보: `SEBS`, `Silver behenate`(기본값), `Mesoporous Silica`, `Sucrose`. Order 콤보: `1st`~`7th` (몇 번째 회절 링인지).
 - **Energy [keV] / Pixel** — 사용한 X-ray 에너지, 그리고 측정된 링의 픽셀 반경(Pixel Radius — 수동 입력하거나 피크 피팅/Smart Auto Run에서 자동으로 채워짐).
+  - 이미지 파일에는 에너지가 기록되어 있지 않아서, 이미지를 열면 가장 최근에 저장한 보정 파일(`*_standard.json`)의 에너지가 들어간다. 그 이미지의 보정 파일, 같은 폴더, 옆 폴더(날짜 폴더) 순으로 찾고, 어느 파일에서 온 값인지 **SMART AUTO RUN** 버튼 위에 표시한다. 에너지를 바꾼 뒤 첫 이미지라면 맞지 않으므로 **실제 에너지를 꼭 확인한다**. 직접 입력한 값은 바꾸지 않는다.
 - **Calc SDD** 버튼 — Pixel Radius + Order + Standard + Energy로 SDD를 수동 계산한다. 결과는 **Result: - mm** 라벨에 표시.
   - **계산 공식** (Bragg's law 기반): 먼저 표준물질의 q값을 `q = base_q(Standard) × Order`로 구한다(기준 q값은 `Silver behenate` 0.1052, `SEBS` 0.01916, `Mesoporous Silica` 0.059264, `Sucrose` 0.5933 Å⁻¹). 파장 `λ = 12.3984 / Energy[keV]` (Å)로 산란각 `θ = arcsin(q·λ / 4π)`을 구하고, `2θ`(deg)로 변환한 뒤 `SDD[mm] = Pixel Radius × pixel_size[mm] / tan(2θ)`로 계산한다. `arcsin`의 정의역을 벗어나거나(즉 q가 너무 크거나) `2θ`가 0 이하로 나오면 계산 실패 에러가 뜬다.
 
