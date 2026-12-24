@@ -347,3 +347,14 @@ def test_sddcal_widget_fills_the_last_calibration_energy_but_keeps_a_typed_one(q
     widget._fill_energy(11.2, "/data/20261208/a_standard.json")
     assert widget.energy_spin.value() == 8.95
     assert "kept as typed" in widget.energy_note_label.text()
+
+
+def test_sddcal_widget_keeps_an_energy_typed_equal_to_the_one_shown(qapp):
+    from PySide6.QtTest import QTest
+
+    widget = SDDcalWidget()
+    box = widget.energy_spin.lineEdit()
+    box.selectAll()
+    QTest.keyClicks(box, "9.5")
+    widget._fill_energy(11.2, "/data/20261208/a_standard.json")
+    assert widget.energy_spin.value() == 9.5

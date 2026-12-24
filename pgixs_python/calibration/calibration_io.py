@@ -117,10 +117,13 @@ def last_saved_energy(image_path: str | Path) -> tuple[float, Path] | None:
                 continue
             # MATLAB saves the wavelength only, and its constants turn 8.95
             # into 8.9499 here: three decimals give the set value back.
+            energy = round(calibration.energy_kev, 3)
             try:
-                energy = _optional_float(calibration.raw, "Energy") or round(calibration.energy_kev, 3)
+                saved = _optional_float(calibration.raw, "Energy")
             except (TypeError, ValueError):
-                continue
+                saved = None
+            if saved is not None and np.isfinite(saved) and saved > 0:
+                energy = saved
             if np.isfinite(energy) and energy > 0:
                 return energy, path
     return None
@@ -235,7 +238,10 @@ def wavelength_to_energy_kev(wavelength: float) -> float:
 def _load_raw_calibration(path: Path) -> dict[str, Any]:
     suffix = path.suffix.lower()
     if suffix == ".json":
-        return json.loads(path.read_text(encoding="utf-8"))
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict):
+            raise ValueError(f"Not a calibration file: {path}")
+        return raw
     if suffix == ".std":
         return _parse_std_calibration(path)
     if suffix != ".mat":

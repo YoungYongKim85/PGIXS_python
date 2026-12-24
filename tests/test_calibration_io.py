@@ -253,5 +253,14 @@ def test_last_saved_energy_prefers_the_image_then_its_folder_then_the_folders_be
     calibration(image.with_name("broken_standard.json"), 300)  # no wavelength: skipped
     assert last_saved_energy(image) == (11.2, folder)
 
+    # Valid JSON that is no calibration is skipped, not an error.
+    image.with_name("list_standard.json").write_text("[1, 2]", encoding="utf-8")
+    assert last_saved_energy(image) == (11.2, folder)
+
+    # An unusable Energy falls back to the file's own wavelength.
+    for bad in ("?", 0, -1):
+        newest = calibration(image.with_name("c_standard.json"), 400, wavelength=12.398419843320026 / 10.0, Energy=bad)
+        assert last_saved_energy(image) == (10.0, newest)
+
     own = calibration(image.with_name("b_0001_standard.json"), 10, wavelength=1.0, Energy=11.27)
     assert last_saved_energy(image) == (11.27, own)

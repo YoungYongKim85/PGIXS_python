@@ -201,6 +201,8 @@ class SDDcalWidget(QWidget):
         layout.addWidget(_field("Standard / Order", self.standard_combo, self.order_combo))
         layout.addWidget(_field("Energy [keV] / Pixel", self.energy_spin, self.pixel_radius_spin))
         self._filled_energy = self.energy_spin.value()
+        # Typing the value already shown counts as typed too.
+        self.energy_spin.lineEdit().textEdited.connect(self._on_energy_typed)
 
         self.calc_sdd_button = QPushButton("Calc SDD")
         self.calc_sdd_button.clicked.connect(self._on_calc_sdd_clicked)
@@ -372,6 +374,9 @@ class SDDcalWidget(QWidget):
         self._render_image()
         self._update_pixel_dependent_buttons(loaded=True)
         self._set_status(f"Loaded {'x'.join(str(v) for v in result['shape'])} from {result['path']}.", True)
+
+    def _on_energy_typed(self) -> None:
+        self._filled_energy = None
 
     def _fill_energy(self, energy_kev: float | None, source: str | None) -> None:
         """Suggest the last calibration's energy, unless one was typed."""
