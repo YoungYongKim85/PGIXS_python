@@ -4,6 +4,21 @@ creates when a v* tag is pushed; gh appends its auto-generated commit list
 below it. This file is release-specific -- update it before tagging.
 -->
 
+## v0.3.23 — 보정 에너지 자동 입력 / Calibration energy filled in
+
+- **SDD Calibration**에서 이미지를 열면 가장 최근 보정 파일(`*_standard.json`)의 에너지가 들어갑니다.
+  이미지의 보정 파일, 같은 폴더, 옆 폴더 순서로 찾고, 어느 파일에서 온 값인지 표시합니다.
+  - 직접 입력한 값은 바꾸지 않습니다. 보정 파일이 없으면 값을 그대로 두고 입력하라고 알립니다.
+  - **에너지를 바꾼 뒤 첫 이미지에는 이전 값이 들어갑니다.** 실제 에너지를 꼭 확인하세요.
+
+Loading an image in SDD Calibration fills in the energy of the last saved
+calibration (the image's own, else the newest in its folder, else in the
+folders beside it) and names the file. A typed energy is kept. Detector files
+record no energy, so the first image after an energy change gets the old
+value: check it.
+
+---
+
 ## v0.3.22 — 빔 센터 자동 찾기 / Automatic beam center
 
 - **SDD Calibration의 Smart Auto Run**이 빔 센터를 미리 찍지 않아도 이미지 전체의 링에서 센터를
