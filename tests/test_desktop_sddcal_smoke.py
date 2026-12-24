@@ -356,5 +356,6 @@ def test_sddcal_widget_keeps_an_energy_typed_equal_to_the_one_shown(qapp):
     box = widget.energy_spin.lineEdit()
     box.selectAll()
     QTest.keyClicks(box, "9.5")
+    assert widget.energy_note_label.text() == "Energy entered by hand."
     widget._fill_energy(11.2, "/data/20261208/a_standard.json")
     assert widget.energy_spin.value() == 9.5

@@ -203,6 +203,7 @@ class SDDcalWidget(QWidget):
         self._filled_energy = self.energy_spin.value()
         # Typing the value already shown counts as typed too.
         self.energy_spin.lineEdit().textEdited.connect(self._on_energy_typed)
+        self.energy_spin.valueChanged.connect(self._on_energy_typed)
 
         self.calc_sdd_button = QPushButton("Calc SDD")
         self.calc_sdd_button.clicked.connect(self._on_calc_sdd_clicked)
@@ -377,6 +378,7 @@ class SDDcalWidget(QWidget):
 
     def _on_energy_typed(self) -> None:
         self._filled_energy = None
+        self.energy_note_label.setText("Energy entered by hand.")
 
     def _fill_energy(self, energy_kev: float | None, source: str | None) -> None:
         """Suggest the last calibration's energy, unless one was typed."""
