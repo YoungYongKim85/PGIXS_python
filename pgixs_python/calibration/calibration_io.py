@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 from dataclasses import dataclass, field
+from glob import escape
 from pathlib import Path
 from typing import Any
 
@@ -86,6 +87,46 @@ def load_standard_calibration(
         return None, report
     report.ok = True
     return calibration, report
+
+
+def last_saved_energy(image_path: str | Path) -> tuple[float, Path] | None:
+    """The photon energy [keV] of the calibration most likely to share this
+    image's, and the `*_standard.json` it came from; None without one.
+
+    Detector files record no energy. The image's own calibration comes first,
+    then the newest in its folder, then the newest in the folders beside it
+    (the beamline keeps one folder per date)."""
+
+    image = Path(image_path)
+    own = image.with_name(f"{image.stem}_standard.json")
+
+    def modified(path: Path) -> float:
+        try:
+            return path.stat().st_mtime
+        except OSError:
+            return 0.0
+
+    for folder, pattern in ((image.parent, escape(own.name)), (image.parent, "*_standard.json"), (image.parent.parent, "*/*_standard.json")):
+        try:
+            found = sorted(folder.glob(pattern), key=modified, reverse=True)
+        except OSError:
+            continue
+        for path in found:
+            calibration, _ = load_standard_calibration(path)
+            if calibration is None:
+                continue
+            # MATLAB saves the wavelength only, and its constants turn 8.95
+            # into 8.9499 here: three decimals give the set value back.
+            energy = round(calibration.energy_kev, 3)
+            try:
+                saved = _optional_float(calibration.raw, "Energy")
+            except (TypeError, ValueError):
+                saved = None
+            if saved is not None and np.isfinite(saved) and saved > 0:
+                energy = saved
+            if np.isfinite(energy) and energy > 0:
+                return energy, path
+    return None
 
 
 def _build_calibration(raw: dict[str, Any], wavelength: float, detector: str) -> StandardCalibration:
@@ -197,7 +238,10 @@ def wavelength_to_energy_kev(wavelength: float) -> float:
 def _load_raw_calibration(path: Path) -> dict[str, Any]:
     suffix = path.suffix.lower()
     if suffix == ".json":
-        return json.loads(path.read_text(encoding="utf-8"))
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict):
+            raise ValueError(f"Not a calibration file: {path}")
+        return raw
     if suffix == ".std":
         return _parse_std_calibration(path)
     if suffix != ".mat":

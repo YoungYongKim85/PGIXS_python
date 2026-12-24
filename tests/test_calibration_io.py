@@ -1,10 +1,13 @@
 import importlib.util
+import json
+import os
 
 import numpy as np
 import pytest
 
 from pgixs_python.calibration.calibration_io import (
     StandardCalibration,
+    last_saved_energy,
     load_standard_calibration,
     save_standard_calibration_json,
     save_standard_calibration_mat,
@@ -228,3 +231,36 @@ def test_calibration_json_is_strict_json_and_round_trips_missing_values(tmp_path
     assert report.ok
     assert loaded.standard_q_value is None
     assert np.isnan(loaded.standard_peak).all()
+
+
+def test_last_saved_energy_prefers_the_image_then_its_folder_then_the_folders_beside(tmp_path):
+    def calibration(path, mtime, **energy):
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(json.dumps({"pc": [1, 2], "pixelsize": 0.075, "sdd": 200, **energy}), encoding="utf-8")
+        os.utime(path, (mtime, mtime))
+        return path
+
+    image = tmp_path / "20261209" / "b_0001.h5"
+    image.parent.mkdir()
+    assert last_saved_energy(image) is None
+
+    # MATLAB writes the wavelength only: 8.95 keV comes back as 8.95.
+    calibration(tmp_path / "20261207" / "old_standard.json", 100, wavelength=1.0, Energy=12.0)
+    beside = calibration(tmp_path / "20261208" / "a_standard.json", 200, wavelength=12.398419843320026 / 8.94993)
+    assert last_saved_energy(image) == (8.95, beside)
+
+    folder = calibration(image.with_name("a_standard.json"), 50, wavelength=1.0, Energy=11.2)
+    calibration(image.with_name("broken_standard.json"), 300)  # no wavelength: skipped
+    assert last_saved_energy(image) == (11.2, folder)
+
+    # Valid JSON that is no calibration is skipped, not an error.
+    image.with_name("list_standard.json").write_text("[1, 2]", encoding="utf-8")
+    assert last_saved_energy(image) == (11.2, folder)
+
+    # An unusable Energy falls back to the file's own wavelength.
+    for bad in ("?", 0, -1):
+        newest = calibration(image.with_name("c_standard.json"), 400, wavelength=12.398419843320026 / 10.0, Energy=bad)
+        assert last_saved_energy(image) == (10.0, newest)
+
+    own = calibration(image.with_name("b_0001_standard.json"), 10, wavelength=1.0, Energy=11.27)
+    assert last_saved_energy(image) == (11.27, own)
