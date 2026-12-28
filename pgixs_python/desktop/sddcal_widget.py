@@ -663,8 +663,12 @@ class SDDcalWidget(QWidget):
 
         self.pixel_radius_spin.setValue(result["pixel_radius"])
         order = result.get("order")
-        if order and 1 <= order <= len(_ORDER_LIST):
-            self.order_combo.setCurrentText(_ORDER_LIST[order - 1])
+        if order:
+            # Can be past the listed orders; keeping the old one would make
+            # Calc SDD pair this ring's radius with the wrong order.
+            while self.order_combo.count() < order:
+                self.order_combo.addItem(f"{self.order_combo.count() + 1}th")
+            self.order_combo.setCurrentIndex(order - 1)
         self.sdd_result_label.setText(f"Result: {result['sdd_mm']:.2f} mm")
 
         profile = result.get("profile")
@@ -714,7 +718,7 @@ class SDDcalWidget(QWidget):
     # Calc SDD / Save
     # ------------------------------------------------------------------
     def _on_calc_sdd_clicked(self) -> None:
-        order = _ORDER_LIST.index(self.order_combo.currentText()) + 1
+        order = self.order_combo.currentIndex() + 1
         payload = {
             "pixel_radius": self.pixel_radius_spin.value(),
             "order": order,

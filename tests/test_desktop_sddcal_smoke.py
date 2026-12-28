@@ -359,3 +359,16 @@ def test_sddcal_widget_keeps_an_energy_typed_equal_to_the_one_shown(qapp):
     assert widget.energy_note_label.text() == "Energy entered by hand."
     widget._fill_energy(11.2, "/data/20261208/a_standard.json")
     assert widget.energy_spin.value() == 9.5
+
+
+def test_sddcal_widget_auto_run_shows_and_reuses_an_order_past_the_list(qapp, monkeypatch):
+    widget = SDDcalWidget()
+    found = {"ok": True, "pixel_radius": 512.0, "order": 9, "sdd_mm": 220.0, "r_square": 0.99, "accepted_count": 1,
+             "sdd_std": 0.1}
+    monkeypatch.setattr(ss, "sddcal_auto_run", lambda payload: found)
+    sent = {}
+    monkeypatch.setattr(ss, "sddcal_calc_sdd", lambda payload: sent.update(payload) or {"ok": False})
+    widget._on_auto_run_clicked()
+    assert widget.order_combo.currentText() == "9th"
+    widget._on_calc_sdd_clicked()
+    assert sent["order"] == 9 and sent["pixel_radius"] == 512.0
