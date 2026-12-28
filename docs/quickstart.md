@@ -53,6 +53,7 @@ This writes about 15 MB into `examples/data/`:
 | --- | --- |
 | `calibration/agbeh_0001.h5` | Silver behenate powder rings |
 | `gixs_series/example_gi_000{1,2,3}.h5` | Three grazing-incidence frames, with a temperature ramp |
+| `gixs_series/example_gi_0001_standard.json` | The calibration the frames were built at |
 
 These are **simulated** patterns, not measurements, written in the real
 Eiger4M geometry (2167 × 2070 pixels, 75 µm pitch) and the beamline's own HDF5

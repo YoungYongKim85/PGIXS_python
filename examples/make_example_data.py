@@ -9,6 +9,7 @@ Writes into `examples/data/` (git-ignored):
     gixs_series/example_gi_0001.h5     three grazing-incidence frames
     gixs_series/example_gi_0002.h5     with a temperature ramp
     gixs_series/example_gi_0003.h5
+    gixs_series/example_gi_0001_standard.json   their calibration (the true geometry)
 
 The frames use the real Eiger4M geometry (2167 x 2070 pixels, 75 um pitch) and
 the same HDF5 layout the 3C beamline writes, so they load through exactly the
@@ -24,6 +25,7 @@ return that distance.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import h5py
@@ -34,6 +36,7 @@ DETECTOR_SHAPE = (2167, 2070)   # rows, columns -- Eiger4M, as written by the be
 PIXEL_MM = 0.075
 SDD_MM = 220.0                  # what the SDD calibration should recover
 WAVELENGTH_A = 1.1979
+ENERGY_KEV = 10.3502
 # 1-based, as every PGIXS calibration file stores it. Deliberately clear of
 # the Eiger4M module gaps: the mask has a dead column band at 1029-1041, so a
 # beam centre there would put every vertical cut straight down a dead column.
@@ -162,6 +165,13 @@ def main() -> int:
                     timestamp=60.0 * i, temperature=25.0 + 30.0 * i)
         print(f"wrote {path.relative_to(OUT_DIR.parent)}  "
               f"({path.stat().st_size / 1e6:.1f} MB)")
+
+    standard = OUT_DIR / "gixs_series" / "example_gi_0001_standard.json"
+    standard.write_text(json.dumps({
+        "pc": [BEAM_COL, BEAM_ROW], "wavelength": WAVELENGTH_A, "pixelsize": PIXEL_MM, "sdd": SDD_MM,
+        "dttypename": "Eiger4M", "Energy": ENERGY_KEV, "imgdim": list(DETECTOR_SHAPE),
+    }, indent=2), encoding="utf-8")
+    print(f"wrote {standard.relative_to(OUT_DIR.parent)}")
 
     print("\nNext: docs/quickstart.md")
     return 0
