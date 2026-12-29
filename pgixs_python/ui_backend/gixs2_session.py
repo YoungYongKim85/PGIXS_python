@@ -47,6 +47,7 @@ from pgixs_python.qmap.gixs import qmap_gixs
 from pgixs_python.qmap.transform import image_transform_q_gi
 from pgixs_python.ui_backend.preview import downsample_1d_for_json, downsample_2d_for_json
 from pgixs_python.ui_backend.series_processing import (
+    RunningSum,
     apply_correction_to,
     compute_experiment_x_axis,
     grid_remove_stack,
@@ -158,6 +159,8 @@ class GIXS2Session:
     # matches MATLAB's `Auto.Met`/`Auto.Nold`.
     auto_met: str = "linecut"
     auto_n_old: int = 0
+    # Auto Refresh's sum of the frames behind `data` -- see RunningSum.
+    running_sum: RunningSum | None = None
     # Set per-file during gixs2_load_series/gixs2_auto_refresh, polled from
     # the main thread via gixs2_load_progress() while the background
     # QThread runs -- matches console_session.py's own load_progress.
@@ -1352,6 +1355,9 @@ def gixs2_auto_refresh(payload: dict[str, Any]) -> dict[str, Any]:
     new_timestamps = result.timestamps.astype(np.float64)
     if _SESSION.timestamp_reference is not None:
         new_timestamps = new_timestamps - _SESSION.timestamp_reference
+    running = _SESSION.running_sum
+    if running is None or not running.covers(_data_for_processing()):
+        running = RunningSum(_data_for_processing())
     new_file_angles = result.incidence_angles.astype(np.float64)
     if _SESSION.file_angles is not None:
         _SESSION.file_angles = np.concatenate([_SESSION.file_angles, new_file_angles])
@@ -1399,9 +1405,9 @@ def gixs2_auto_refresh(payload: dict[str, Any]) -> dict[str, Any]:
     # already covers the appended frames -- nothing to correct up front, just
     # apply it to the refreshed mean image. "Change ai" needs per-frame
     # factors, so its branch above extends `corrected_stack` itself.
-    _SESSION.data = apply_correction_to(
-        _mean_ignoring_all_nan(_data_for_processing()), _processing_correction()
-    )
+    running.add(_data_for_processing()[-new_stack.shape[0]:], _data_for_processing())
+    _SESSION.running_sum = running
+    _SESSION.data = apply_correction_to(running.mean(), _processing_correction())
     _SESSION.counts = np.concatenate([_SESSION.counts, result.counts.astype(np.float32)], axis=0) if _SESSION.counts is not None else result.counts
     _SESSION.timestamps = np.concatenate([_SESSION.timestamps, new_timestamps]) if _SESSION.timestamps is not None else new_timestamps
     _SESSION.temperatures = (

@@ -55,6 +55,7 @@ from pgixs_python.processing.normalization import normalize_by_count
 from pgixs_python.qmap.trxs import qmap_trxs
 from pgixs_python.ui_backend.preview import downsample_1d_for_json, downsample_2d_for_json
 from pgixs_python.ui_backend.series_processing import (
+    RunningSum,
     apply_correction_to,
     build_circular_radius_map,
     compute_experiment_x_axis,
@@ -170,6 +171,8 @@ class TrXS2Session:
     # `Auto.Met = AUTO_CIRCULAR` default.
     auto_met: str = "circular"
     auto_n_old: int = 0
+    # Auto Refresh's sum of the frames behind `data` -- see RunningSum.
+    running_sum: RunningSum | None = None
     load_progress: dict[str, Any] | None = None
 
 
@@ -1422,14 +1425,17 @@ def trxs2_auto_refresh(payload: dict[str, Any]) -> dict[str, Any]:
     new_timestamps = result.timestamps.astype(np.float64)
     if _SESSION.timestamp_reference is not None:
         new_timestamps = new_timestamps - _SESSION.timestamp_reference
+    running = _SESSION.running_sum
+    if running is None or not running.covers(_data_for_processing()):
+        running = RunningSum(_data_for_processing())
 
     _SESSION.stack = np.concatenate([_SESSION.stack, new_stack], axis=0)
     # q-Cal stores only the (geometry-only) correction factor, which already
     # covers the appended frames -- nothing to correct up front here, just
     # apply it to the refreshed mean image.
-    _SESSION.data = apply_correction_to(
-        _mean_ignoring_all_nan(_data_for_processing()), _processing_correction()
-    )
+    running.add(_data_for_processing()[-new_stack.shape[0]:], _data_for_processing())
+    _SESSION.running_sum = running
+    _SESSION.data = apply_correction_to(running.mean(), _processing_correction())
     _SESSION.counts = np.concatenate([_SESSION.counts, result.counts.astype(np.float32)], axis=0) if _SESSION.counts is not None else result.counts
     _SESSION.timestamps = np.concatenate([_SESSION.timestamps, new_timestamps]) if _SESSION.timestamps is not None else new_timestamps
     _SESSION.temperatures = (

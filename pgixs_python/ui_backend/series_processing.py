@@ -18,6 +18,7 @@ geometry (a per-frame q-map, via `q_map_stack`); `process_azimuthal_stack`/
 from __future__ import annotations
 
 import threading
+import weakref
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from typing import Callable
@@ -84,6 +85,40 @@ class SeriesCircularResult:
     intensity: np.ndarray  # (n_frames, n_bins)
     coverage: np.ndarray  # (n_frames, n_bins)
     std: np.ndarray | None  # (n_frames, n_bins), or None when calc_std=False
+
+
+class RunningSum:
+    """Per-pixel sum and count of a stack's frames, so that Auto Refresh
+    can update the mean image from the new frames alone instead of
+    averaging the whole series again.
+
+    It remembers (weakly, so the old stack can be freed) which array it
+    adds up: a stack that was replaced -- another series, Grid Remove,
+    q-Cal -- is not `covers`ed and gets a new one."""
+
+    def __init__(self, stack: np.ndarray) -> None:
+        self.total = np.zeros(stack.shape[1:], dtype=np.float64)
+        self.count = np.zeros(stack.shape[1:], dtype=np.int32)
+        self.add(stack, stack)
+
+    def covers(self, stack: np.ndarray) -> bool:
+        return self._stack() is stack
+
+    def add(self, frames: np.ndarray, stack: np.ndarray) -> None:
+        """Add `frames`; the sum now describes `stack`, which ends in them."""
+
+        for frame in frames:
+            measured = ~np.isnan(frame)
+            np.add(self.total, frame, out=self.total, where=measured)
+            self.count += measured
+        self._stack = weakref.ref(stack)
+
+    def mean(self) -> np.ndarray:
+        """As `np.nanmean(stack, axis=0)`: NaN where no frame has a value."""
+
+        out = np.full(self.total.shape, np.nan)
+        np.divide(self.total, self.count, out=out, where=self.count > 0)
+        return out.astype(np.float32)
 
 
 def grid_remove_stack(stack: np.ndarray, detector: str) -> tuple[np.ndarray | None, str]:

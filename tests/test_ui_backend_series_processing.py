@@ -596,3 +596,24 @@ def test_process_linecut_stack_fill_gaps_applies_to_cakecut_only():
 
     np.testing.assert_array_equal(line_fill.intensity, line_plain.intensity)
     assert not np.array_equal(cake_fill.intensity, cake_plain.intensity, equal_nan=True)
+
+
+def test_running_sum_follows_the_mean_of_a_growing_stack():
+    from pgixs_python.ui_backend.series_processing import RunningSum
+
+    stack = np.random.default_rng(0).uniform(0, 1e4, (5, 3, 4)).astype(np.float32)
+    stack[2, 0, 0] = np.nan  # one frame has no value here
+    stack[:, 1, 1] = np.nan  # no frame has
+    old = stack[:3].copy()
+
+    running = RunningSum(old)
+    np.testing.assert_allclose(running.mean()[0], np.nanmean(old[:, 0], axis=0), rtol=1e-6)
+    assert running.covers(old) and not running.covers(old.copy())
+
+    running.add(stack[3:], stack)
+    mean = running.mean()
+    assert running.covers(stack) and not running.covers(old)
+    assert np.isnan(mean[1, 1]) and mean.dtype == np.float32
+    keep = np.isfinite(mean)
+    assert keep.sum() == mean.size - 1
+    np.testing.assert_allclose(mean[keep], np.nanmean(stack.astype(np.float64)[:, keep], axis=0), rtol=1e-6)
