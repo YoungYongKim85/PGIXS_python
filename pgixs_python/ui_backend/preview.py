@@ -142,10 +142,9 @@ def _downsample_for_json(values: np.ndarray, max_points: int = 64) -> list[list[
     step_y = max(1, int(np.ceil(array.shape[0] / max(1, int(max_points)))))
     step_x = max(1, int(np.ceil(array.shape[1] / max(1, int(max_points)))))
     sampled = array[::step_y, ::step_x]
-    return [
-        [None if not np.isfinite(value) else float(value) for value in row]
-        for row in sampled
-    ]
+    cells = sampled.astype(object)
+    cells[~np.isfinite(sampled)] = None
+    return cells.tolist()
 
 
 def _downsample_1d_for_json(values: np.ndarray, max_points: int = 600) -> list[float | None]:

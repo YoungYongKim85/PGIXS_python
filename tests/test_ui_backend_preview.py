@@ -104,3 +104,12 @@ def test_one_d_export_preview_payload_reads_dat_without_header(tmp_path):
     assert payload["ok"]
     assert payload["point_count"] == 2
     assert not payload["has_standard_deviation"]
+
+
+def test_downsample_2d_for_json_sends_plain_floats_and_null_for_non_finite():
+    from pgixs_python.ui_backend.preview import downsample_2d_for_json
+
+    rows = downsample_2d_for_json(np.array([[1.5, 9, np.nan], [9, 9, 9], [np.inf, 9, -2]]), max_points=2)
+
+    assert rows == [[1.5, None], [None, -2.0]]
+    assert type(rows[0][0]) is float

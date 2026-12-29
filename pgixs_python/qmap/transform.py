@@ -77,8 +77,10 @@ def _forward_map_to_q_grid(
     wsum = np.zeros((rows, cols), dtype=np.float64)
 
     def _splat(rr: np.ndarray, cc: np.ndarray, weight: np.ndarray) -> None:
-        np.add.at(isum, (rr - 1, cc - 1), v * weight)
-        np.add.at(wsum, (rr - 1, cc - 1), weight)
+        # bincount, not np.add.at: the same sums, several times faster.
+        cell = (rr - 1) * cols + (cc - 1)
+        isum[:] += np.bincount(cell, v * weight, rows * cols).reshape(rows, cols)
+        wsum[:] += np.bincount(cell, weight, rows * cols).reshape(rows, cols)
 
     _splat(r1, c1, wr1 * wc1)
     _splat(r1, c2, wr1 * wc2)

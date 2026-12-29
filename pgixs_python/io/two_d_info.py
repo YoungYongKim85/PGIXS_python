@@ -126,7 +126,9 @@ def load_two_d_info_h5(file_path: str | Path) -> TwoDInfo:
 
 
 def _write_dataset(group: Any, name: str, value: Any) -> None:
-    group.create_dataset(name, data=np.asarray(value), compression="gzip")
+    # Lossless. Shuffle makes float maps pack smaller at level 1 than at the
+    # default 4 without it, in a third of the time.
+    group.create_dataset(name, data=np.asarray(value), compression="gzip", compression_opts=1, shuffle=True)
 
 
 def _write_optional_dataset(group: Any, name: str, value: Any) -> None:

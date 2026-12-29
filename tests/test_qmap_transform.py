@@ -234,3 +234,30 @@ def test_polar_transform_q_grid_angle_range_restricts_sweep_to_half_circle():
     finite = np.isfinite(result.image)
     assert np.any(finite)
     assert np.allclose(result.image[finite], 3.0)
+
+
+def test_forward_map_sums_every_pixel_that_lands_in_a_cell():
+    """Off-grid Q values split each pixel over four cells, and many pixels
+    share a cell: checked against a plain loop over the pixels."""
+
+    data, hmap, vmap, *geometry = _identity_setup()
+    rng = np.random.default_rng(0)
+    hmap = (hmap * 0.6 + rng.uniform(0.0, 0.3, hmap.shape)).astype(np.float32)
+    vmap = (vmap * 0.6 + rng.uniform(0.0, 0.3, vmap.shape)).astype(np.float32)
+    data[1, 2] = np.nan
+
+    total, weight = np.zeros((4, 4)), np.zeros((4, 4))
+    for (row, col), value in np.ndenumerate(data):
+        x, y = float(hmap[row, col]) + 1.0, 1.0 - float(vmap[row, col])  # 0-based target cell
+        if not (np.isfinite(value) and 0 <= x < 3 and 0 <= y < 3):
+            continue
+        x0, y0 = int(x), int(y)
+        for r, wr in ((y0, 1 - (y - y0)), (y0 + 1, y - y0)):
+            for c, wc in ((x0, 1 - (x - x0)), (x0 + 1, x - x0)):
+                total[r, c] += value * wr * wc
+                weight[r, c] += wr * wc
+    expected = np.full((4, 4), np.nan)
+    np.divide(total, weight, out=expected, where=weight >= 0.25)
+
+    result = image_transform_q_gi(data, hmap, vmap, *geometry, mask_beamstop=False)
+    np.testing.assert_allclose(result.image, expected, rtol=1e-5)
