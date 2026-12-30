@@ -960,6 +960,8 @@ class GIXS2Widget(QWidget):
         if missing is None:
             return f" The files record no incidence angle; ai stays {self.ai_deg_spin.value():g} deg."
         if missing:
+            if result.get("file_angles_named"):
+                return f" {missing} file name(s) hold no incidence angle; ai stays {self.ai_deg_spin.value():g} deg."
             return f" {missing} file(s) record no incidence angle; ai stays {self.ai_deg_spin.value():g} deg."
         self.ai_deg_spin.setValue(float(result["file_incident_angle_deg"]))
         pix = gs.gixs2_ai_from_degree({"ai_deg": self.ai_deg_spin.value()})
@@ -967,11 +969,12 @@ class GIXS2Widget(QWidget):
             self.ai_pix_spin.blockSignals(True)
             self.ai_pix_spin.setValue(pix["pix"])
             self.ai_pix_spin.blockSignals(False)
+        source = "file names" if result.get("file_angles_named") else "files"
         if result.get("file_angles_vary"):
             self.change_ai_check.setChecked(True)
             low, high = result["file_angle_range"]
-            return f" ai {low:g}-{high:g} deg from the files: Change ai is on and q-Cal uses each file's angle."
-        return f" ai {self.ai_deg_spin.value():g} deg from the files."
+            return f" ai {low:g}-{high:g} deg from the {source}: Change ai is on and q-Cal uses each file's angle."
+        return f" ai {self.ai_deg_spin.value():g} deg from the {source}."
 
     def _on_load_info_clicked(self) -> None:
         path, _ = QFileDialog.getOpenFileName(self, "Select a calibration file", self._last_dir, "Calibration (*.json)")

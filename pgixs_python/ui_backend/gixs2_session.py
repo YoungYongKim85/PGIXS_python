@@ -30,6 +30,7 @@ from pgixs_python.averaging.cake import pixel_angle_map
 from pgixs_python.calibration.calibration_io import load_standard_calibration
 from pgixs_python.calibration.sdd import wavelength_from_energy_kev
 from pgixs_python.export.data_export import save_series_data
+from pgixs_python.io.h5_metadata import incidence_angle_from_name
 from pgixs_python.io.h5_series import load_h5_series, natural_sort_key, settled_files
 from pgixs_python.io.image_loader import load_image_file
 from pgixs_python.processing.corrections import (
@@ -133,6 +134,7 @@ class GIXS2Session:
     # instead of the ai + i*ai_step ramp.
     file_angles: np.ndarray | None = None
     aivar_from_files: bool = False
+    file_angles_named: bool = False  # read from the file names, not from inside the files
     q_stack: np.ndarray | None = None
     grid_removed: bool = False
     corrected: bool = False
@@ -272,6 +274,20 @@ def _file_angles_vary() -> bool:
     )
 
 
+def _angles_from_names(result: Any, paths: list[Path], insitu_mode: str) -> bool:
+    """Give an Angle series whose files record no angle the ones in their
+    names, for q-Cal and for the X axis. Returns whether it did."""
+
+    if insitu_mode != "Angle" or np.any(np.isfinite(result.incidence_angles)):
+        return False
+    angles = np.array([incidence_angle_from_name(path) or np.nan for path in paths], dtype=np.float64)
+    if not np.any(np.isfinite(angles)):
+        return False
+    result.incidence_angles = angles
+    result.temperatures[:, 0] = angles
+    return True
+
+
 def _file_angle_report() -> dict[str, Any]:
     """What the loaded files record, for the widget's ai fields."""
 
@@ -284,6 +300,7 @@ def _file_angle_report() -> dict[str, Any]:
         "file_incident_angle_deg": None if missing else float(angles[0]),
         "file_angles_vary": _file_angles_vary(),
         "file_angles_missing": missing,
+        "file_angles_named": _SESSION.file_angles_named,
         "file_angle_range": [float(np.nanmin(angles)), float(np.nanmax(angles))],
     }
 
@@ -490,6 +507,7 @@ def gixs2_load_series(payload: dict[str, Any]) -> dict[str, Any]:
     _SESSION.data = _mean_ignoring_all_nan(stack)
     _SESSION.counts = result.counts.astype(np.float32)
     _SESSION.timestamps = timestamps
+    _SESSION.file_angles_named = _angles_from_names(result, paths, insitu_mode)
     _SESSION.temperatures = result.temperatures.astype(np.float64)
     _SESSION.file_paths = paths
     _SESSION.insitu_mode = insitu_mode
@@ -1358,6 +1376,7 @@ def gixs2_auto_refresh(payload: dict[str, Any]) -> dict[str, Any]:
     running = _SESSION.running_sum
     if running is None or not running.covers(_data_for_processing()):
         running = RunningSum(_data_for_processing())
+    _angles_from_names(result, new_files, _SESSION.insitu_mode)
     new_file_angles = result.incidence_angles.astype(np.float64)
     if _SESSION.file_angles is not None:
         _SESSION.file_angles = np.concatenate([_SESSION.file_angles, new_file_angles])

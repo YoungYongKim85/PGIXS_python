@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -77,6 +78,34 @@ def read_incidence_angle(file_path: str | Path) -> float | None:
     except (OSError, ImportError):
         return None
     return value if np.isfinite(value) else None
+
+
+# How beamline file names write an angle, surest first: with its unit
+# (010deg, 014th, deg0p15), as a decimal (0p15, OP15), as three digits (015).
+_NAMED_ANGLES = (
+    re.compile(r"(?:deg|th)0(?:[p.](\d{1,3})|(\d\d))|0(?:[p.](\d{1,3})|(\d\d))(?:deg|th)", re.IGNORECASE),
+    re.compile(r"[0o][p.](\d{1,3})", re.IGNORECASE),
+    re.compile(r"0(\d\d)"),
+)
+
+
+def incidence_angle_from_name(file_path: str | Path) -> float | None:
+    """The incidence angle written in a file name (pvk_015_30s_0001.h5 is
+    0.15), in degrees, or None when there is none or two that disagree.
+
+    The first part is the sample's name or number and three digits at the
+    end are a frame counter: neither is taken for an angle."""
+
+    parts = re.split(r"[_\-\s]+", Path(file_path).stem)
+    for pattern in _NAMED_ANGLES:
+        found = set()
+        for part in parts[1:-1] if pattern is _NAMED_ANGLES[-1] else parts[1:]:
+            if match := pattern.fullmatch(part):
+                found.add(float("0." + next(filter(None, match.groups()))))
+        found.discard(0.0)
+        if found:
+            return found.pop() if len(found) == 1 else None
+    return None
 
 
 def _read_incidence_angle(h5: Any) -> float:
